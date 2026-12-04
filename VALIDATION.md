@@ -1,6 +1,32 @@
 # 검증 기록 — 2026-12-05 (Asia/Seoul)
 
-## 후속 실연결 준비 — 같은 날짜의 최신 결과
+## 실제 API 검증 — 최신 결과
+
+- 사용자 승인으로 모의면접 전용 키와 실제 모델 설정을 적용. 키는 로컬 .env에만 있으며 Git에서 제외.
+- 화면 조작 없이 임시 메모리 DB·개발 계정·가상 답변으로 HTTP 전체 흐름 검증. 기존 학생 기록 변경 없음.
+- gpt-5-mini: 추가 질문 생성 HTTP 200 (20.2초), 평가 HTTP 200 (29.1초).
+- gpt-transcribe: WAV·WebM·MP4 모두 HTTP 200 (각 0.9~2.0초). 세 인식 결과 모두 합성 음성 원문과 일치.
+- 음성→초안→확정 답변→추가 질문→건너뛰기→평가 저장 성공. 근거 인용·배점 범위 검사 통과, 미답변 0점, 완료 평가 재요청은 외부 호출 없음.
+- saveAudio=false에서 원본 음성 DB 보관 0건 확인. 한국어 시험 음성만 gpt-4o-mini-tts로 합성했으며 실제 마이크 시험이 아님.
+- 수정: gpt-transcribe의 languages[] 필드 적용, WAV 업로드 확장자 수정, 서버 시작 시 실제 설정 안내.
+- npm test: 36개 통과. 최초 샌드박스 실행은 localhost EACCES로 5개 실패했고 로컬 통신 권한으로 재실행해 모두 통과. npm run check 통과.
+- 실제 응답 샘플: LIVE-VALIDATION.json. 합성 데이터만 포함하며 개인정보·키 없음.
+- 미검증: 실제 Google 로그인, PC 마이크·TTS 가청 출력·권한 거부 복구, Android/iOS 실기기, 채점 품질·반복 안정성·공격 저항성. API 성공은 이 항목의 통과를 의미하지 않음.
+
+### 실제 호출 재현 (명시적 실행 시 외부 API 사용)
+
+프로젝트 폴더에서 .env 설정 후 아래 순서로 실행합니다. ffmpeg가 필요합니다. npm test에는 외부 호출이 없습니다.
+
+```powershell
+node --env-file=.env scripts/live-check.mjs --live --make-audio
+ffmpeg -y -i test-results/live/sample-ko.wav -c:a libopus test-results/live/sample-ko.webm
+ffmpeg -y -i test-results/live/sample-ko.wav -c:a aac test-results/live/sample-ko.mp4
+node --env-file=.env scripts/live-check.mjs --live
+```
+
+시험 오디오와 새 결과는 Git에서 제외되는 test-results/live에 저장됩니다. 음성 모델의 언어 필드는 [공식 문서](https://developers.openai.com/api/docs/guides/speech-to-text)를 기준으로 반영했습니다.
+
+## 이전 실연결 준비 이력 — 아래 내용은 연결 전 상태
 
 - 사용자 요청: 실제 Google·AI·음성 연결을 준비하되 화면 조작은 하지 않음.
 - 현재 프로젝트의 Google·OpenAI 환경변수와 로컬 .env: 모두 미설정. 실제 API 요청·실제 계정 로그인은 아직 하지 않음.
@@ -69,7 +95,7 @@ Codex 내장 브라우저에서 로컬 서버를 실제로 조작했습니다.
 - 모바일 너비에서 추가 질문형 선택 → 원 답변 완료 → 추가 질문 1개 → 건너뛰기 → 종료·모의 결과 표시 확인.
 - 임시 viewport 설정은 검증 후 원복.
 
-## 미연결·미검증
+## 최초 검증 당시 미연결·미검증 — 최신 상태는 상단 참고
 
 - **실제 AI 연결: 사용자 요청으로 보류.** 제공자와 모델 최종 선택, 계정 접근, 실제 평가 품질·반복 채점 안정성·프롬프트 공격 대응은 검증하지 않음.
 - Google OAuth 실제 로그인: 자격증명 없음. 코드 구현 상태이며 실제 Google 인증 성공으로 보고하지 않음.

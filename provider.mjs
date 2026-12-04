@@ -55,8 +55,11 @@ export function createProvider(env, demo=false) {
     },
     async transcribe(bytes,mime) {
       requireThat(voiceReady,503,'실제 음성 인식 미연결: 제공자·음성 모델·서버 키 설정이 필요합니다.');
-      const form=new FormData(); form.set('model',env.TRANSCRIPTION_MODEL); form.set('language','ko');
-      form.set('file',new Blob([bytes],{type:mime}),mime.includes('mp4')?'answer.mp4':mime.includes('ogg')?'answer.ogg':'answer.webm');
+      const form=new FormData(); form.set('model',env.TRANSCRIPTION_MODEL);
+      form.set(env.TRANSCRIPTION_MODEL==='gpt-transcribe'?'languages[]':'language','ko');
+      const extension=({'audio/mp4':'mp4','audio/ogg':'ogg','audio/wav':'wav','audio/webm':'webm'})[mime.split(';')[0]];
+      requireThat(extension,400,'지원하지 않는 음성 형식입니다.');
+      form.set('file',new Blob([bytes],{type:mime}),`answer.${extension}`);
       const data=await request('audio/transcriptions',form,true);
       requireThat(typeof data.text==='string' && data.text.trim() && data.text.length<=12000,502,'음성을 인식하지 못했습니다. 녹음을 다시 하거나 텍스트로 입력하세요.'); return data.text;
     }

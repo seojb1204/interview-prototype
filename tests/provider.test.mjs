@@ -3,6 +3,18 @@ import assert from 'node:assert/strict';
 import { createProvider } from '../provider.mjs';
 import { POLICY } from '../policy.mjs';
 
+test('현재 음성 모델의 언어 필드와 WAV·WebM·MP4 확장자 (모의 HTTP)',async()=>{
+ const original=globalThis.fetch;
+ try{
+  const p=createProvider({AI_PROVIDER:'openai',TRANSCRIPTION_MODEL:'gpt-transcribe',OPENAI_API_KEY:'test-only-placeholder'});
+  for(const [mime,ext] of [['audio/wav','wav'],['audio/webm;codecs=opus','webm'],['audio/mp4','mp4']]){
+   globalThis.fetch=async(url,options)=>{assert.equal(options.body.get('languages[]'),'ko');assert.equal(options.body.has('language'),false);assert.equal(options.body.get('file').name,`answer.${ext}`);return {ok:true,json:async()=>({text:'한국어 인식 결과'})};};
+   assert.equal(await p.transcribe(Buffer.from('fixture'),mime),'한국어 인식 결과');
+  }
+  await assert.rejects(p.transcribe(Buffer.from('fixture'),'text/plain'),{status:400});
+ }finally{globalThis.fetch=original;}
+});
+
 test('실제 API 어댑터 계약: 구조화 요청·store=false·확정 답변만 사용 (모의 HTTP)',async()=>{
   const original=globalThis.fetch;const captured=[];
   globalThis.fetch=async(url,options)=>{captured.push({url,options});return {ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({question:'구체적인 행동은 무엇인가요?'})}]}]})};};

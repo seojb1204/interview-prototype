@@ -145,5 +145,5 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const app=await createApp({dev:process.argv.includes('--dev'),demo:process.argv.includes('--demo')});
-  app.server.listen(Number(process.env.PORT||4173),'127.0.0.1',()=>console.log(`모의면접 프로토타입: ${app.origin} (${process.argv.includes('--demo')?'모의 AI · 실제 AI 아님':'실제 연결 설정 필요'})`));
+  app.server.listen(Number(process.env.PORT||4173),'127.0.0.1',()=>console.log(`모의면접 프로토타입: ${app.origin} (${process.argv.includes('--demo')?'모의 AI · 실제 AI 아님':process.env.AI_PROVIDER==='openai' && process.env.OPENAI_API_KEY && process.env.AI_MODEL?'OpenAI 설정 적용 · 실제 API 사용':'실제 연결 설정 필요'})`));
 }
