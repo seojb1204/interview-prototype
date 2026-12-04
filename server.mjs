@@ -2,10 +2,11 @@ import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomBytes, randomUUID, createHash, createPublicKey, verify } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { Store, Fault, requireThat, csvPreview, str } from './domain.mjs';
 import { createProvider, Jobs } from './provider.mjs';
 import { POLICY } from './policy.mjs';
+import { verifyGoogleToken, googleJson } from './google-auth.mjs';
 
 const ROOT=path.dirname(fileURLToPath(import.meta.url));
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -14,7 +15,7 @@ const cookie=(req,key)=>req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>
 async function body(req,limit=1000000) { const chunks=[];let size=0;for await(const c of req){size+=c.length;requireThat(size<=limit,413,'요청 크기가 너무 큽니다. 녹음을 나누거나 텍스트를 사용하세요.');chunks.push(c);}return Buffer.concat(chunks); }
 async function json(req) {try{return JSON.parse((await body(req)).toString()||'{}');}catch(e){if(e instanceof Fault)throw e;throw new Fault(400,'JSON 입력이 잘못되었습니다.');}}
 function send(res,status,data,headers={}) {res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(JSON.stringify(data));}
-export async function createApp({env=process.env,dev=false,demo=false,dbPath,provider}={}) {
+export async function createApp({env=process.env,dev=false,demo=false,dbPath,provider,googleFetch=fetch}={}) {
   requireThat(!(env.NODE_ENV==='production' && (dev||demo)),500,'운영 환경에서는 개발 로그인을 사용할 수 없습니다.');
   requireThat(!demo || dev,500,'모의 AI는 개발 환경에서만 사용할 수 있습니다.');
   const origin=env.APP_ORIGIN||`http://127.0.0.1:${env.PORT||4173}`;
@@ -66,14 +67,9 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       if(p==='/auth/google/callback' && method==='GET') {
         const state=url.searchParams.get('state'),pending=oauth.get(state);oauth.delete(state);
         requireThat(pending && pending.expires>Date.now() && cookie(req,'oauth_state')===state && url.searchParams.get('code'),400,'로그인 요청이 만료되었거나 유효하지 않습니다. 처음부터 다시 시도하세요.');
-        const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({code:url.searchParams.get('code'),client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:origin+'/auth/google/callback',grant_type:'authorization_code',code_verifier:pending.verifier}),signal:AbortSignal.timeout(15000)});
-        requireThat(r.ok,502,'Google 인증 교환에 실패했습니다.');const data=await r.json();
-        const parts=data.id_token?.split('.');requireThat(parts?.length===3,502,'Google 인증 결과가 잘못되었습니다.');
-        const header=JSON.parse(Buffer.from(parts[0],'base64url')),claims=JSON.parse(Buffer.from(parts[1],'base64url'));
-        requireThat(header.alg==='RS256',401,'인증 서명 형식이 잘못되었습니다.');
-        const jwks=await fetch('https://www.googleapis.com/oauth2/v3/certs',{signal:AbortSignal.timeout(15000)});requireThat(jwks.ok,502,'Google 서명키 조회 실패');
-        const jwk=(await jwks.json()).keys.find(k=>k.kid===header.kid);requireThat(jwk && verify('RSA-SHA256',Buffer.from(parts[0]+'.'+parts[1]),createPublicKey({key:jwk,format:'jwk'}),Buffer.from(parts[2],'base64url')),401,'Google 서명을 확인할 수 없습니다.');
-        requireThat(['https://accounts.google.com','accounts.google.com'].includes(claims.iss) && claims.aud===env.GOOGLE_CLIENT_ID && claims.exp>Date.now()/1000 && claims.iat<=Date.now()/1000+60 && claims.nonce===pending.nonce && claims.email_verified===true && typeof claims.sub==='string',401,'Google 인증 정보가 유효하지 않습니다.');
+        const data=await googleJson('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({code:url.searchParams.get('code'),client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:origin+'/auth/google/callback',grant_type:'authorization_code',code_verifier:pending.verifier})},googleFetch);
+        const jwks=await googleJson('https://www.googleapis.com/oauth2/v3/certs',{},googleFetch);
+        const claims=verifyGoogleToken(data.id_token,jwks.keys,{clientId:env.GOOGLE_CLIENT_ID,nonce:pending.nonce});
         const id='google-'+claims.sub,user=store.addUser(id,claims.email,claims.name||claims.email,claims.email.toLowerCase()===env.ADMIN_EMAIL?.toLowerCase()?'admin':'student');
         const old=cookie(req,'sid');if(old)store.db.prepare('DELETE FROM sessions WHERE hash=?').run(hash(old));
         res.writeHead(302,{Location:'/',...login(res,user)});return res.end();
