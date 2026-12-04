@@ -1,0 +1,13 @@
+{
+  "name": "interview-practice-prototype",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=24.0.0"},
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "dev": "node --env-file-if-exists=.env server.mjs --dev",
+    "demo": "node --env-file-if-exists=.env server.mjs --dev --demo",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check server.mjs && node --check domain.mjs && node --check provider.mjs && node --check public/app.js"
+  }
+}
