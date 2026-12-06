@@ -4,7 +4,7 @@
 
 - 주소: https://mock-interview.43-200-27-67.sslip.io
 - 기존 Lightsail에 별도 계정 `mock-interview`, 포트 `127.0.0.1:4174`, systemd 서비스로 설치.
-- HTTPS 정상. 기존 커리어노트·클래스브릿지 외부 health 모두 200.
+- HTTPS 정상. 인증서 자동 갱신 모의 시험(`certbot renew --dry-run --no-random-sleep-on-renew`) 성공. 기존 커리어노트·클래스브릿지 외부 health 모두 200.
 - 실제 OpenAI 질문·평가·WAV/WebM/MP4 음성 인식 성공. 합성 음성/가상 답변만 사용. `AWS-LIVE-VALIDATION.json` 참고.
 - 로컬 및 AWS 자동 검사 37개 통과. Google의 외부 응답은 자동 검사에서 모의 처리하며 실제 Google 로그인 완료를 뜻하지 않음.
 - 이메일 허용 목록 없음. Google 인증 성공 사용자는 학생으로 생성하며, `ADMIN_EMAIL` 일치 계정만 최초 관리자 지정.
