@@ -34,7 +34,7 @@ const report={models:{text:process.env.AI_MODEL,speech:process.env.TRANSCRIPTION
 try{
  await api('/auth/dev',{id:'dev-student-a'});csrf=(await api('/api/me')).csrf;
  const qs=await api('/api/questions');
- let i=await api('/api/interviews',{requestId:crypto.randomUUID(),mode:'followup',saveAudio:false,externalConsent:true,questionIds:[qs[0].id]});
+ let i=await api('/api/interviews',{requestId:crypto.randomUUID(),mode:'followup',saveAudio:false,questionIds:[qs[0].id]});
  const base='/api/interviews/'+i.id;
  for(const [ext,mime] of [['wav','audio/wav'],['webm','audio/webm'],['mp4','audio/mp4']]){
   const bytes=await readFile(new URL('sample-ko.'+ext,audioDir));

@@ -99,7 +99,7 @@ export class Store {
     } else { for(let j=qs.length-1;j>0;j--) { const k=randomInt(j+1); [qs[j],qs[k]]=[qs[k],qs[j]]; } qs=qs.slice(0,POLICY.questionCount); }
     requireThat(qs.length,400,'등록된 질문이 없습니다.');
     const l=this.link(actor.id), i={id:randomUUID(),requestId,owner:actor.id,studentName:actor.name,createdAt:now(),mode:b.mode,saveAudio:b.saveAudio,
-      externalConsent:b.externalConsent===true,professor:l?.consent?l.professor:null,consentEpoch:l?.consent?l.epoch:null,
+      aiProcessing:'automatic-v1',professor:l?.consent?l.professor:null,consentEpoch:l?.consent?l.epoch:null,
       settings:{...POLICY},status:'active',hidden:false,revision:0,turns:qs.map(q=>({id:randomUUID(),question:q.text,source:q.source,example:Boolean(q.example),parent:null,answer:null,draft:'',draftVersion:0})),feedback:[],result:null};
     return this.save(i);
   }

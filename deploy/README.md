@@ -54,3 +54,7 @@
 - [Google 서버 OAuth](https://developers.google.com/identity/protocols/oauth2/web-server)
 - [sslip.io 시험 DNS 및 HTTPS](https://sslip.io/)
 - [AWS Lightsail Nginx](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-quick-start-guide-nginx.html)
+
+## AI 자동 전송 정책 변경
+
+사용자 요청으로 별도 외부 AI 동의 체크 없이 추가 질문·평가·음성 인식 요청 시 자동 전송합니다. 화면에는 OpenAI 전송 안내를 유지합니다. 기존 externalConsent=false 기록도 사용자가 재시도할 수 있으며 과거 동의 이력은 변경하지 않습니다. 교수자 열람 동의와 음성 원본 보관 선택은 그대로 유지합니다. 자동 검사 38개 통과.

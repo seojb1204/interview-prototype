@@ -91,7 +91,6 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         if(action==='transcribe') {
           let i=store.own(actor,id);const turnId=url.searchParams.get('turn'),t=i.turns.find(t=>t.id===turnId);
           requireThat(i.status==='active' && t && !t.answer && i.turns.find(t=>!t.answer)?.id===turnId,409,'현재 질문의 음성만 인식할 수 있습니다.');
-          requireThat(i.externalConsent,403,'음성의 외부 AI 전송 동의가 필요합니다.');
           const mime=req.headers['content-type']?.split(';')[0];requireThat(['audio/webm','audio/ogg','audio/mp4','audio/wav'].includes(mime),400,'지원하지 않는 녹음 형식입니다.');
           const key=id+':'+turnId;requireThat(!voiceJobs.has(key),409,'음성 인식이 이미 진행 중입니다.');voiceJobs.set(key,true);
           try {
