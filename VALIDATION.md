@@ -2,7 +2,7 @@
 
 ## 후속 AWS 배포 검증
 
-AWS HTTPS 배포 후 서버 실제 AI·음성 호출 통과. 자동 검사 37개(백업 복구 포함) 통과. Google 전용 자격증명 미설정으로 실제 로그인·사용자 테스트는 미완료. 최신 상태는 [배포 기록](deploy/README.md)과 AWS-LIVE-VALIDATION.json 참고. 아래 내용은 이전 로컬 검증 이력입니다.
+AWS HTTPS 배포 후 서버 실제 AI·음성 호출 통과. 자동 검사 37개(백업 복구 포함) 통과. Google 전용 자격증명 연결 완료, Google 로그인 페이지 200 및 잘못된 콜백 차단 확인. 실제 사용자 계정 선택·동의·성공 콜백과 마이크는 미검증. 최신 상태는 [배포 기록](deploy/README.md)과 AWS-LIVE-VALIDATION.json 참고. 아래 내용은 이전 로컬 검증 이력입니다.
 
 ## 실제 API 검증 — 최신 결과
 

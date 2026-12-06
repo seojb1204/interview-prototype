@@ -8,9 +8,9 @@
 - 실제 OpenAI 질문·평가·WAV/WebM/MP4 음성 인식 성공. 합성 음성/가상 답변만 사용. `AWS-LIVE-VALIDATION.json` 참고.
 - 로컬 및 AWS 자동 검사 37개 통과. Google의 외부 응답은 자동 검사에서 모의 처리하며 실제 Google 로그인 완료를 뜻하지 않음.
 - 이메일 허용 목록 없음. Google 인증 성공 사용자는 학생으로 생성하며, `ADMIN_EMAIL` 일치 계정만 최초 관리자 지정.
-- **Google 전용 OAuth 미설정: 로그인 및 사용자 시험은 아직 불가.** 현재 연결 도구로 Google Cloud OAuth 클라이언트를 만들 수 없고 화면 조작은 사용자 요청으로 하지 않음.
+- **Google 전용 OAuth 연결 완료.** 프로젝트 mock-interview-516908의 사용자 제공 JSON을 검증해 root 전용 환경파일에 저장. Google 로그인 페이지까지 실제 연결 확인. 실제 사용자 계정 선택·동의·성공 콜백은 아직 미검증.
 
-## Google에서 필요한 최소 작업
+## Google 설정 — 사용자 생성 및 서버 연결 완료
 
 1. 모의면접 전용 Google Cloud 프로젝트 → Google Auth Platform. 앱 이름 `온보드 모의면접`, 외부 사용자로 설정. 로그인 범위는 openid/email/profile만 사용.
 2. Clients → 웹 애플리케이션 → `mock-interview`. 승인된 리디렉션 URI는 아래와 정확히 일치해야 함. JavaScript 원본은 서버 OAuth 방식에서 필요하지 않음.
@@ -19,7 +19,7 @@
 
 3. 이메일 사전 등록 없이 로그인할 수 있도록 대상/게시 설정 확인. JSON을 PC 다운로드 폴더에 저장. 비밀값은 채팅·GitHub에 입력하지 않음.
 
-JSON 연결 후 서버 환경파일에 두 Google 변수를 추가하고 **모의면접만** 재시작. 실제 Google에서 발급된 응답의 서명/audience/nonce를 검사해야 세션 발급됨. 검증용 가짜 Google 계정이나 우회 로그인은 운영에 추가하지 않음.
+서버 환경파일에 두 Google 변수를 추가하고 **모의면접만** 재시작 완료. 실제 Google에서 발급된 응답의 서명/audience/nonce를 검사해야 세션 발급됨. 검증용 가짜 Google 계정이나 우회 로그인은 운영에 추가하지 않음.
 
 ## 서버 파일
 
@@ -34,11 +34,11 @@ JSON 연결 후 서버 환경파일에 두 Google 변수를 추가하고 **모�
 ## 검증 범위
 
 - HTTPS / 및 /healthz 200, 비로그인 기록 조회 401, 개발 로그인 404, /.env 404.
-- 상태에서 dev=false, OpenAI 설정 확인. Google 미설정 상태의 503은 정상 로그인 성공이 아니라 미완료 표시.
+- 상태에서 dev=false, OpenAI·Google 설정 확인. /auth/google → Google 인증 서버 302 → Google 계정 로그인 페이지 200. 콜백 주소·PKCE S256·nonce·Secure/HttpOnly/SameSite 쿠키 확인. 잘못된 state/code 콜백 400. GOOGLE-VALIDATION.json 참고.
 - 동시에 health 5건 모두 200. 이는 5명 실제 녹음/평가 동시 부하 검증이 아님.
 - AWS 임시 DB에서 실제 추가 질문·평가·세 가지 음성 형식 인식, 원본 미보관, 평가 재요청 중복 호출 방지 확인.
 - 운영 서비스 재시작 후 health 200. 실제 답변 재시작 보존은 자동 SQLite 회귀 검사로 검증.
-- 실제 Google 로그인, 스마트폰 마이크/권한, 가청 질문 재생은 아직 미검증. 브라우저 화면 조작 없음.
+- 실제 Google 사용자 로그인, 스마트폰 마이크/권한, 가청 질문 재생은 아직 미검증. 브라우저 화면 조작 없음. 이메일 허용 목록은 앱에 없지만 Google 대상/게시 설정이 다른 계정 로그인을 허용하는지는 실제 계정으로 확인해야 함.
 
 ## 백업·복구
 

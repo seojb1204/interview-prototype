@@ -1,0 +1,49 @@
+{
+  "checks": [
+    {
+      "path": "/healthz",
+      "status": 200
+    },
+    {
+      "path": "/auth/dev",
+      "status": 404
+    },
+    {
+      "path": "/api/me",
+      "status": 401
+    },
+    {
+      "path": "/auth/google/callback",
+      "status": 400
+    },
+    {
+      "path": "/.env",
+      "status": 404
+    },
+    {
+      "name": "oauth-start-pkce-nonce-secure-cookie",
+      "status": 302
+    },
+    {
+      "name": "google-signin-page",
+      "status": 200,
+      "signInPage": true
+    }
+  ],
+  "googleHops": [
+    {
+      "host": "accounts.google.com",
+      "path": "/o/oauth2/v2/auth",
+      "status": 302,
+      "error": null
+    },
+    {
+      "host": "accounts.google.com",
+      "path": "/v3/signin/identifier",
+      "status": 200,
+      "error": null
+    }
+  ],
+  "actualUserLogin": false,
+  "note": "Google sign-in entry checked without user browser session; account selection, consent and callback success remain user verification."
+}
