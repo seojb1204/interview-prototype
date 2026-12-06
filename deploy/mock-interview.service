@@ -1,0 +1,31 @@
+[Unit]
+Description=Mock interview pilot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mock-interview
+Group=mock-interview
+WorkingDirectory=/opt/mock-interview/current
+EnvironmentFile=/etc/mock-interview.env
+ExecStart=/opt/mock-interview/node/bin/node server.mjs
+Restart=on-failure
+RestartSec=5
+UMask=0077
+StateDirectory=mock-interview
+StateDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+MemoryHigh=192M
+MemoryMax=256M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

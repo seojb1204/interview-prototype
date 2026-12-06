@@ -46,6 +46,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
     try {
       requireThat(req.headers.host===urlOrigin.host,403,'허용되지 않은 호스트입니다.');
       const url=new URL(req.url,origin), p=url.pathname, method=req.method;
+      if(p==='/healthz' && method==='GET') {store.db.prepare('SELECT 1').get();return send(res,200,{status:'ok'});}
       if(method==='GET' && ['/','/app.js','/style.css'].includes(p)) {
         const file=p==='/'?'index.html':p.slice(1), type=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html';
         res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'});res.end(await readFile(path.join(ROOT,'public',file)));return;

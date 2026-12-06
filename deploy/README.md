@@ -1,0 +1,56 @@
+# AWS 시험 배포
+
+## 현재 상태
+
+- 주소: https://mock-interview.43-200-27-67.sslip.io
+- 기존 Lightsail에 별도 계정 `mock-interview`, 포트 `127.0.0.1:4174`, systemd 서비스로 설치.
+- HTTPS 정상. 기존 커리어노트·클래스브릿지 외부 health 모두 200.
+- 실제 OpenAI 질문·평가·WAV/WebM/MP4 음성 인식 성공. 합성 음성/가상 답변만 사용. `AWS-LIVE-VALIDATION.json` 참고.
+- 로컬 및 AWS 자동 검사 37개 통과. Google의 외부 응답은 자동 검사에서 모의 처리하며 실제 Google 로그인 완료를 뜻하지 않음.
+- 이메일 허용 목록 없음. Google 인증 성공 사용자는 학생으로 생성하며, `ADMIN_EMAIL` 일치 계정만 최초 관리자 지정.
+- **Google 전용 OAuth 미설정: 로그인 및 사용자 시험은 아직 불가.** 현재 연결 도구로 Google Cloud OAuth 클라이언트를 만들 수 없고 화면 조작은 사용자 요청으로 하지 않음.
+
+## Google에서 필요한 최소 작업
+
+1. 모의면접 전용 Google Cloud 프로젝트 → Google Auth Platform. 앱 이름 `온보드 모의면접`, 외부 사용자로 설정. 로그인 범위는 openid/email/profile만 사용.
+2. Clients → 웹 애플리케이션 → `mock-interview`. 승인된 리디렉션 URI는 아래와 정확히 일치해야 함. JavaScript 원본은 서버 OAuth 방식에서 필요하지 않음.
+
+   `https://mock-interview.43-200-27-67.sslip.io/auth/google/callback`
+
+3. 이메일 사전 등록 없이 로그인할 수 있도록 대상/게시 설정 확인. JSON을 PC 다운로드 폴더에 저장. 비밀값은 채팅·GitHub에 입력하지 않음.
+
+JSON 연결 후 서버 환경파일에 두 Google 변수를 추가하고 **모의면접만** 재시작. 실제 Google에서 발급된 응답의 서명/audience/nonce를 검사해야 세션 발급됨. 검증용 가짜 Google 계정이나 우회 로그인은 운영에 추가하지 않음.
+
+## 서버 파일
+
+- 소스: `/opt/mock-interview/releases/20261206-1`, 현재 링크 `/opt/mock-interview/current`
+- Node: `/opt/mock-interview/node/bin/node` (24.22.1, 공식 다운로드 체크섬 검증)
+- 비밀 환경파일: `/etc/mock-interview.env`, root:root 0600. Git/공개 배포 파일에서 제외.
+- DB: `/var/lib/mock-interview/interview.sqlite`, 전용 사용자 디렉터리 0700. 배포 디렉터리와 분리.
+- 원본 음성 보관 미선택 시 Nginx 업로드 임시파일을 쓰지 않도록 `proxy_request_buffering off`. 앱은 메모리에서 처리하며 선택된 원본만 DB에 저장.
+- systemd MemoryMax=256M. 프로세스 격리·자동 재시작. 서버 전체 장애를 격리하는 별도 VM은 아님.
+- HTTPS는 sslip.io 시험 DNS와 Let's Encrypt 사용. 무료 DNS 제공자에 의존하며 장기 주소 보장은 아님.
+
+## 검증 범위
+
+- HTTPS / 및 /healthz 200, 비로그인 기록 조회 401, 개발 로그인 404, /.env 404.
+- 상태에서 dev=false, OpenAI 설정 확인. Google 미설정 상태의 503은 정상 로그인 성공이 아니라 미완료 표시.
+- 동시에 health 5건 모두 200. 이는 5명 실제 녹음/평가 동시 부하 검증이 아님.
+- AWS 임시 DB에서 실제 추가 질문·평가·세 가지 음성 형식 인식, 원본 미보관, 평가 재요청 중복 호출 방지 확인.
+- 운영 서비스 재시작 후 health 200. 실제 답변 재시작 보존은 자동 SQLite 회귀 검사로 검증.
+- 실제 Google 로그인, 스마트폰 마이크/권한, 가청 질문 재생은 아직 미검증. 브라우저 화면 조작 없음.
+
+## 백업·복구
+
+- `mock-interview-backup.timer` 매일 실행. WAL을 포함하는 SQLite backup API로 일관된 사본 생성 후 무결성 검사.
+- 서버의 `/var/lib/mock-interview/backups`에 0600 저장. 실제 운영 DB의 최초 백업/무결성 확인 성공.
+- 가상 데이터의 WAL 백업 → 원본 수정 → 별도 DB 복구 → 백업 당시 답변 유지 검사 통과.
+- 이것은 동일 서버 내 백업. 서버 전체 손실에 대비한 외부 암호화 백업과 다름. 자동 삭제/일주일 후 데이터 삭제는 설정하지 않음.
+- 코드 되돌리기: 이전 검증 release로 current 링크 교체 후 모의면접 서비스만 재시작. DB는 삭제하지 않음.
+- 시험 공개 중단: `sudo systemctl stop mock-interview`. 필요 시 전용 Nginx 사이트만 비활성화하고 `nginx -t` 성공 후 reload. 기존 두 서비스 설정은 유지.
+
+## 공식 참고
+
+- [Google 서버 OAuth](https://developers.google.com/identity/protocols/oauth2/web-server)
+- [sslip.io 시험 DNS 및 HTTPS](https://sslip.io/)
+- [AWS Lightsail Nginx](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-quick-start-guide-nginx.html)

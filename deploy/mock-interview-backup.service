@@ -1,0 +1,14 @@
+[Unit]
+Description=Mock interview local SQLite backup
+[Service]
+Type=oneshot
+User=mock-interview
+Group=mock-interview
+EnvironmentFile=/etc/mock-interview.env
+WorkingDirectory=/opt/mock-interview/current
+ExecStart=/opt/mock-interview/node/bin/node scripts/backup.mjs
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/mock-interview
