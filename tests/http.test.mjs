@@ -4,13 +4,14 @@ import { createApp } from '../server.mjs';
 import { createProvider } from '../provider.mjs';
 import { createServer } from 'node:net';
 import { createHash } from 'node:crypto';
+import { BANK } from '../question-bank.mjs';
 
-async function harness(provider,dev=true) {
+async function harness(provider,dev=true,env={}) {
   // Let Windows choose an available port; random ports can hit OS exclusions.
   const reservation=createServer();await new Promise(r=>reservation.listen(0,'127.0.0.1',r));
   const port=reservation.address().port;await new Promise(r=>reservation.close(r));
   const origin=`http://127.0.0.1:${port}`;
-  const app=await createApp({env:{APP_ORIGIN:origin},dbPath:':memory:',dev,provider:provider||createProvider({},true)});
+  const app=await createApp({env:{...env,APP_ORIGIN:origin},dbPath:':memory:',dev,provider:provider||createProvider({},true)});
   await new Promise(r=>app.server.listen(port,'127.0.0.1',r));
   async function client(id){let cookie='',csrf='';
     async function call(url,data,extra={}) {const raw=extra.raw;const response=await fetch(origin+url,{method:data===undefined?'GET':'POST',headers:{Cookie:cookie,Origin:origin,'X-CSRF-Token':csrf,...(data===undefined?{}:{'Content-Type':raw?'audio/webm':'application/json'}),...extra.headers},body:data===undefined?undefined:raw?data:JSON.stringify(data)});if(response.headers.get('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];const type=response.headers.get('content-type');const body=type?.includes('application/json')?await response.json():await response.text();return {status:response.status,body,headers:response.headers};}
@@ -19,6 +20,33 @@ async function harness(provider,dev=true) {
   }
   return {app,client,origin};
 }
+
+test('HTTP: 항공사 출제·내부 출처 비공개·타인 수정 차단·묶음 결과 5개·미답변0',async()=>{
+ const {app,client}=await harness();try{
+  const a=await client('student-a'),b=await client('student-b'),admin=await client('admin');
+  assert.equal((await admin('/api/questions')).body.filter(q=>q.metadata).length,BANK.length);
+  assert.ok((await a('/api/questions')).body.every(q=>!q.metadata));
+  let i=(await a('/api/interviews',{mode:'basic',saveAudio:false,airline:'EK',questionStyle:'past',requestId:'bank-http'})).body;
+  assert.equal(i.turns.length,5);assert.ok(i.turns.every(t=>t.source===''&&!t.metadata&&!t.questionId));
+  assert.equal((await b('/api/interviews/'+i.id)).status,403);
+  for(const turn of i.turns){const data={turnId:turn.id,text:'',skipped:true,version:0};assert.equal((await b('/api/interviews/'+i.id+'/answer',data)).status,403);i=(await a('/api/interviews/'+i.id+'/answer',data)).body;}
+  i=(await a('/api/interviews/'+i.id+'/evaluate',{})).body;assert.equal(i.result.items.length,5);assert.equal(i.result.score,0);assert.equal(i.result.unit,'root-group');
+  const q=(await admin('/api/questions')).body.find(q=>q.metadata);assert.equal((await admin('/api/admin/questions',{...q,example:Boolean(q.example),text:'다른 내용'})).status,409);
+ }finally{await app.close();}
+});
+
+test('HTTP: 복구 플래그는 새 은행 시작만 차단하고 기존 묶음 기록 완료를 보존',async()=>{
+ const {app,client}=await harness(undefined,true,{BANK_ENABLED:'false'});try{
+  const a=await client('student-a');assert.deepEqual((await a('/api/status')).body.airlines,{});
+  const input={mode:'basic',airline:'KE',questionStyle:'mixed',saveAudio:false,requestId:'disable-bank'};
+  assert.equal((await a('/api/interviews',input)).status,503);
+  let i=app.store.start(app.store.user('dev-student-a'),input);
+  assert.equal((await a('/api/interviews/'+i.id)).status,200);
+  for(const t of i.turns)i=(await a('/api/interviews/'+i.id+'/answer',{turnId:t.id,version:0,skipped:true,text:''})).body;
+  i=(await a('/api/interviews/'+i.id+'/evaluate',{})).body;assert.equal(i.result.score,0);assert.equal(i.result.unit,'root-group');
+  assert.equal((await a('/api/interviews',{mode:'basic',saveAudio:false,requestId:'legacy-ok'})).status,201);
+ }finally{await app.close();}
+});
 test('HTTP: 인증·CSRF·서버 권한·동의·피드백·숨김·철회 전체 흐름',async()=>{const {app,client}=await harness();try{
  const guest=await client();assert.equal((await guest('/api/interviews')).status,401);const a=await client('student-a'),b=await client('student-b'),p=await client('professor'),admin=await client('admin');
  assert.equal((await a('/api/admin/users')).status,403);assert.equal((await a('/api/consent',{granted:true},{headers:{'X-CSRF-Token':'wrong'}})).status,403);assert.equal((await a('/api/consent',{granted:true},{headers:{Origin:'https://evil.invalid'}})).status,403);

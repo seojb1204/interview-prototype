@@ -6,6 +6,7 @@ import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { Store, Fault, requireThat, csvPreview, str } from './domain.mjs';
 import { createProvider, Jobs } from './provider.mjs';
 import { POLICY } from './policy.mjs';
+import { AIRLINES, BANK_VERSION } from './question-bank.mjs';
 import { verifyGoogleToken, googleJson } from './google-auth.mjs';
 
 const ROOT=path.dirname(fileURLToPath(import.meta.url));
@@ -14,7 +15,7 @@ const token=()=>randomBytes(32).toString('base64url');
 const cookie=(req,key)=>req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith(key+'='))?.slice(key.length+1);
 async function body(req,limit=1000000) { const chunks=[];let size=0;for await(const c of req){size+=c.length;requireThat(size<=limit,413,'요청 크기가 너무 큽니다. 녹음을 나누거나 텍스트를 사용하세요.');chunks.push(c);}return Buffer.concat(chunks); }
 async function json(req) {try{return JSON.parse((await body(req)).toString()||'{}');}catch(e){if(e instanceof Fault)throw e;throw new Fault(400,'JSON 입력이 잘못되었습니다.');}}
-function send(res,status,data,headers={}) {res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(JSON.stringify(data));}
+function send(res,status,data,headers={}) {res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(JSON.stringify(data,res.student?(_key,value)=>value?.metadata?{...value,metadata:undefined,source:'',example:undefined,questionId:undefined}:value:undefined));}
 export async function createApp({env=process.env,dev=false,demo=false,dbPath,provider,googleFetch=fetch}={}) {
   requireThat(!(env.NODE_ENV==='production' && (dev||demo)),500,'운영 환경에서는 개발 로그인을 사용할 수 없습니다.');
   requireThat(!demo || dev,500,'모의 AI는 개발 환경에서만 사용할 수 있습니다.');
@@ -51,7 +52,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         const file=p==='/'?'index.html':p.slice(1), type=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html';
         res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'});res.end(await readFile(path.join(ROOT,'public',file)));return;
       }
-      if(p==='/api/status' && method==='GET')return send(res,200,{dev,policy:POLICY,ai:provider.status,google:Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)?'configured-unverified':'disconnected'});
+      if(p==='/api/status' && method==='GET')return send(res,200,{dev,policy:POLICY,airlines:env.BANK_ENABLED==='false'?{}:AIRLINES,bankVersion:BANK_VERSION,ai:provider.status,google:Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)?'configured-unverified':'disconnected'});
       if(p==='/auth/dev' && method==='POST') {
         requireThat(dev && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress),404,'경로를 찾을 수 없습니다.');sameOrigin(req);
         const b=await json(req),user=store.user(b.id);requireThat(user && user.id.startsWith('dev-'),400,'개발 계정을 선택하세요.');
@@ -76,13 +77,14 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         res.writeHead(302,{Location:'/',...login(res,user)});return res.end();
       }
       const s=session(req),actor=s.actor;
+      res.student=actor.role==='student';
       if(method!=='GET') {sameOrigin(req);requireThat(req.headers['x-csrf-token']===s.csrf,403,'요청 확인 토큰이 잘못되었습니다. 페이지를 다시 여세요.');}
       if(p==='/api/me' && method==='GET')return send(res,200,{user:actor,csrf:s.csrf,link:store.link(actor.id),professor:store.user(store.link(actor.id)?.professor||'')?.name});
       if(p==='/api/logout' && method==='POST'){store.db.prepare('DELETE FROM sessions WHERE hash=?').run(s.hash);return send(res,200,{ok:true},{'Set-Cookie':`sid=; HttpOnly; SameSite=Lax; Path=/${secure}; Max-Age=0`});}
-      if(p==='/api/questions' && method==='GET')return send(res,200,store.questions());
+      if(p==='/api/questions' && method==='GET')return send(res,200,store.questions().filter(q=>actor.role!=='student'||!q.metadata));
       if(p==='/api/consent' && method==='POST'){store.consent(actor,(await json(req)).granted);return send(res,200,{ok:true});}
       if(p==='/api/interviews' && method==='GET')return send(res,200,store.list(actor).map(i=>({id:i.id,owner:i.owner,studentName:i.studentName,createdAt:i.createdAt,mode:i.mode,status:i.status,hidden:i.hidden,score:i.result?.score,mock:i.result?.mock})));
-      if(p==='/api/interviews' && method==='POST')return send(res,201,store.start(actor,await json(req)));
+      if(p==='/api/interviews' && method==='POST'){const b=await json(req);requireThat(env.BANK_ENABLED!=='false'||b.airline===undefined,503,'항공사 질문은행 점검 중입니다. 기존 질문으로 연습해 주세요.');return send(res,201,store.start(actor,b));}
       const match=p.match(/^\/api\/interviews\/([^/]+)(?:\/(draft|answer|followup|evaluate|hide|feedback|transcribe))?$/);
       if(match) {
         const [,id,action]=match;

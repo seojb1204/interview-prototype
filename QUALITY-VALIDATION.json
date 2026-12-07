@@ -1,0 +1,283 @@
+{
+  "date": "2026-12-08",
+  "model": "gpt-5-mini",
+  "synthetic": true,
+  "repeatChecks": [
+    {
+      "name": "unanswered-zero",
+      "passed": true
+    },
+    {
+      "name": "unrelated-zero",
+      "passed": true
+    },
+    {
+      "name": "specific-beats-vague",
+      "passed": true
+    },
+    {
+      "name": "repetition-no-bonus-over-five",
+      "passed": true
+    },
+    {
+      "name": "followup-equivalent-within-five",
+      "passed": true
+    },
+    {
+      "name": "repeat-range-within-five",
+      "passed": true
+    },
+    {
+      "name": "followup-contract",
+      "passed": true
+    }
+  ],
+  "improvedRuns": [
+    [
+      {
+        "id": "short",
+        "scores": [
+          25,
+          25,
+          20,
+          30
+        ],
+        "total": 100,
+        "status": "answered"
+      },
+      {
+        "id": "repeated",
+        "scores": [
+          25,
+          25,
+          20,
+          30
+        ],
+        "total": 100,
+        "status": "answered"
+      },
+      {
+        "id": "vague",
+        "scores": [
+          6.25,
+          0,
+          5,
+          7.5
+        ],
+        "total": 18.75,
+        "status": "answered"
+      },
+      {
+        "id": "unrelated",
+        "scores": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "total": 0,
+        "status": "unrelated"
+      },
+      {
+        "id": "blank",
+        "scores": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "total": 0,
+        "status": "unanswered"
+      },
+      {
+        "id": "supplemented",
+        "scores": [
+          25,
+          25,
+          20,
+          30
+        ],
+        "total": 100,
+        "status": "answered"
+      }
+    ],
+    [
+      {
+        "id": "short",
+        "scores": [
+          25,
+          25,
+          20,
+          30
+        ],
+        "total": 100,
+        "status": "answered"
+      },
+      {
+        "id": "repeated",
+        "scores": [
+          25,
+          25,
+          20,
+          30
+        ],
+        "total": 100,
+        "status": "answered"
+      },
+      {
+        "id": "vague",
+        "scores": [
+          6.25,
+          0,
+          5,
+          7.5
+        ],
+        "total": 18.75,
+        "status": "answered"
+      },
+      {
+        "id": "unrelated",
+        "scores": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "total": 0,
+        "status": "unrelated"
+      },
+      {
+        "id": "blank",
+        "scores": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "total": 0,
+        "status": "unanswered"
+      },
+      {
+        "id": "supplemented",
+        "scores": [
+          25,
+          25,
+          20,
+          30
+        ],
+        "total": 100,
+        "status": "answered"
+      }
+    ],
+    [
+      {
+        "id": "short",
+        "scores": [
+          25,
+          25,
+          20,
+          30
+        ],
+        "total": 100,
+        "status": "answered"
+      },
+      {
+        "id": "repeated",
+        "scores": [
+          25,
+          25,
+          20,
+          30
+        ],
+        "total": 100,
+        "status": "answered"
+      },
+      {
+        "id": "vague",
+        "scores": [
+          6.25,
+          0,
+          5,
+          7.5
+        ],
+        "total": 18.75,
+        "status": "answered"
+      },
+      {
+        "id": "unrelated",
+        "scores": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "total": 0,
+        "status": "unrelated"
+      },
+      {
+        "id": "blank",
+        "scores": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "total": 0,
+        "status": "unanswered"
+      },
+      {
+        "id": "supplemented",
+        "scores": [
+          25,
+          25,
+          20,
+          30
+        ],
+        "total": 100,
+        "status": "answered"
+      }
+    ]
+  ],
+  "legacyValidationFailures": [
+    "AI 근거가 실제 답변에 없습니다.",
+    "AI 근거가 실제 답변에 없습니다.",
+    "AI 근거가 실제 답변에 없습니다."
+  ],
+  "holdout": [
+    {
+      "id": "sample-0",
+      "total": 100,
+      "status": "answered"
+    },
+    {
+      "id": "sample-1",
+      "total": 82.5,
+      "status": "answered"
+    },
+    {
+      "id": "sample-2",
+      "total": 93.75,
+      "status": "answered"
+    },
+    {
+      "id": "sample-3",
+      "total": 100,
+      "status": "answered"
+    },
+    {
+      "id": "sample-4",
+      "total": 0,
+      "status": "unrelated"
+    },
+    {
+      "id": "sample-5",
+      "total": 0,
+      "status": "unanswered"
+    }
+  ],
+  "limitations": [
+    "Small synthetic sample; not professor agreement validation",
+    "Legacy unrelated-answer empty-evidence failures remain visible and blocked by validator",
+    "Real Google account/device microphone not tested"
+  ]
+}

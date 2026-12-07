@@ -15,3 +15,6 @@ export const EXAMPLES = [
   ['상황 판단', '여러 고객이 동시에 도움을 요청한다면 어떻게 우선순위를 정하겠습니까?'],
   ['성장', '실수했던 경험과 이후 달라진 행동을 이야기해 주세요.']
 ];
+// Stored per interview. Old records retain POLICY and their original grading.
+export const BANK_POLICY=Object.freeze({...POLICY,version:'airline-bank-v1',followupsPerQuestion:3,
+  rubricVersion:'type-aware-grouped-zero-v1',evaluationUnit:'root-group',unansweredScore:0});
