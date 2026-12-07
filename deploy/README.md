@@ -10,6 +10,13 @@
 - 이메일 허용 목록 없음. Google 인증 성공 사용자는 학생으로 생성하며, `ADMIN_EMAIL` 일치 계정만 최초 관리자 지정.
 - **Google 전용 OAuth 연결 완료.** 프로젝트 mock-interview-516908의 사용자 제공 JSON을 검증해 root 전용 환경파일에 저장. Google 로그인 페이지까지 실제 연결 확인. 실제 사용자 계정 선택·동의·성공 콜백은 아직 미검증.
 
+## 2026-12-07 음성인식 Groq 배포
+
+- 현재 release: `/opt/mock-interview/releases/20261207-groq1`. 음성 `TRANSCRIPTION_PROVIDER=groq`, `TRANSCRIPTION_MODEL=whisper-large-v3-turbo`. `GROQ_API_KEY`는 root 전용 환경파일에만 저장.
+- 추가 질문·평가는 기존 OpenAI `gpt-5-mini` 유지. 질문·채점 정책, 운영 DB 및 Google 로그인 설정 변경 없음.
+- 서버 자동 검사 41개와 분리된 메모리 DB에서 실제 음성 3형식·추가 질문·평가 통합 검사 통과 후 배포. 외부 HTTPS 상태 확인 완료. 상세 결과는 `../VALIDATION.md` 참조.
+- 복구: `/etc/mock-interview.before-groq-20261207.env`를 `/etc/mock-interview.env`에 복원(0600 유지), current 링크를 `/opt/mock-interview/releases/20261206-2`로 교체 후 `sudo systemctl restart mock-interview`. DB는 복구·삭제하지 않음.
+
 ## Google 설정 — 사용자 생성 및 서버 연결 완료
 
 1. 모의면접 전용 Google Cloud 프로젝트 → Google Auth Platform. 앱 이름 `온보드 모의면접`, 외부 사용자로 설정. 로그인 범위는 openid/email/profile만 사용.

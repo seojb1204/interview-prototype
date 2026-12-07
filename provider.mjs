@@ -24,10 +24,14 @@ export function validateEvaluation(result, interview) {
 }
 export function createProvider(env, demo=false) {
   const configured=env.AI_PROVIDER==='openai' && Boolean(env.OPENAI_API_KEY && env.AI_MODEL);
-  const voiceReady=env.AI_PROVIDER==='openai' && Boolean(env.OPENAI_API_KEY && env.TRANSCRIPTION_MODEL);
-  async function request(path,body,form=false) {
+  const voiceProvider=env.TRANSCRIPTION_PROVIDER||env.AI_PROVIDER;
+  const voiceKey=voiceProvider==='groq'?env.GROQ_API_KEY:voiceProvider==='openai'?env.OPENAI_API_KEY:null;
+  const voiceReady=Boolean(voiceKey && env.TRANSCRIPTION_MODEL);
+  async function request(path,body,form=false,provider='openai') {
+    const base=provider==='groq'?'https://api.groq.com/openai/v1/':'https://api.openai.com/v1/';
+    const key=provider==='groq'?env.GROQ_API_KEY:env.OPENAI_API_KEY;
     let response;
-    try { response=await fetch('https://api.openai.com/v1/'+path,{method:'POST',headers:{Authorization:`Bearer ${env.OPENAI_API_KEY}`,...(form?{}:{'Content-Type':'application/json'})},body:form?body:JSON.stringify(body),signal:AbortSignal.timeout(60000)}); }
+    try { response=await fetch(base+path,{method:'POST',headers:{Authorization:`Bearer ${key}`,...(form?{}:{'Content-Type':'application/json'})},body:form?body:JSON.stringify(body),signal:AbortSignal.timeout(60000)}); }
     catch { throw new Fault(503,'AI 연결이 끊겼거나 응답 시간이 초과되었습니다. 기록은 보존됩니다.'); }
     requireThat(response.ok,503,'AI 제공자가 요청을 처리하지 못했습니다. 연결 설정을 확인하고 재시도하세요.');
     try{return await response.json();}catch{throw new Fault(502,'AI 응답을 해석할 수 없습니다.');}
@@ -39,7 +43,7 @@ export function createProvider(env, demo=false) {
     catch { throw new Fault(502,'AI 구조화 결과가 없거나 거부되었습니다.'); }
   }
   return {
-    status:{provider:demo?'개발용 모의 응답':env.AI_PROVIDER||'미선택',evaluation:demo?'mock':configured?'configured-unverified':'disconnected',voice:voiceReady?'configured-unverified':'disconnected',model:env.AI_MODEL||null},
+    status:{provider:demo?'개발용 모의 응답':env.AI_PROVIDER||'미선택',evaluation:demo?'mock':configured?'configured-unverified':'disconnected',voice:voiceReady?'configured-unverified':'disconnected',model:env.AI_MODEL||null,voiceProvider:voiceProvider||null,voiceModel:env.TRANSCRIPTION_MODEL||null},
     async followup(interview,turn) {
       if(demo) return {question:'방금 말씀하신 경험에서 본인이 직접 취한 행동과 그 결과를 조금 더 구체적으로 설명해 주세요.',mock:true};
       return structured('followup',object({question:string}),
@@ -54,11 +58,11 @@ export function createProvider(env, demo=false) {
     async transcribe(bytes,mime) {
       requireThat(voiceReady,503,'실제 음성 인식 미연결: 제공자·음성 모델·서버 키 설정이 필요합니다.');
       const form=new FormData(); form.set('model',env.TRANSCRIPTION_MODEL);
-      form.set(env.TRANSCRIPTION_MODEL==='gpt-transcribe'?'languages[]':'language','ko');
+      form.set(voiceProvider==='openai' && env.TRANSCRIPTION_MODEL==='gpt-transcribe'?'languages[]':'language','ko');
       const extension=({'audio/mp4':'mp4','audio/ogg':'ogg','audio/wav':'wav','audio/webm':'webm'})[mime.split(';')[0]];
       requireThat(extension,400,'지원하지 않는 음성 형식입니다.');
       form.set('file',new Blob([bytes],{type:mime}),`answer.${extension}`);
-      const data=await request('audio/transcriptions',form,true);
+      const data=await request('audio/transcriptions',form,true,voiceProvider);
       requireThat(typeof data.text==='string' && data.text.trim() && data.text.length<=12000,502,'음성을 인식하지 못했습니다. 녹음을 다시 하거나 텍스트로 입력하세요.'); return data.text;
     }
   };

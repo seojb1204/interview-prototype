@@ -3,6 +3,47 @@ import assert from 'node:assert/strict';
 import { createProvider } from '../provider.mjs';
 import { POLICY } from '../policy.mjs';
 
+test('Groq 음성은 별도 키로 전송하고 채점·추가 질문은 OpenAI에 유지',async()=>{
+ const original=globalThis.fetch;const requests=[];
+ const env={AI_PROVIDER:'openai',AI_MODEL:'unchanged-text-model',OPENAI_API_KEY:'openai-test',TRANSCRIPTION_PROVIDER:'groq',TRANSCRIPTION_MODEL:'whisper-large-v3-turbo',GROQ_API_KEY:'groq-test'};
+ try{
+  globalThis.fetch=async(url,options)=>{
+   requests.push(url);
+   if(url==='https://api.groq.com/openai/v1/audio/transcriptions'){
+    assert.equal(options.headers.Authorization,'Bearer groq-test');assert.equal(options.headers['Content-Type'],undefined);
+    assert.equal(options.body.get('model'),'whisper-large-v3-turbo');assert.equal(options.body.get('language'),'ko');assert.equal(options.body.has('languages[]'),false);
+    return {ok:true,json:async()=>({text:'인식 결과'})};
+   }
+   assert.equal(url,'https://api.openai.com/v1/responses');assert.equal(options.headers.Authorization,'Bearer openai-test');
+   assert.equal(JSON.parse(options.body).model,'unchanged-text-model');
+   return {ok:true,json:async()=>({output:[{content:[{type:'output_text',text:'{"question":"질문","items":[],"summary":"시험"}'}]}]})};
+  };
+  const p=createProvider(env);
+  for(const mime of ['audio/wav','audio/webm;codecs=opus','audio/mp4','audio/ogg'])assert.equal(await p.transcribe(Buffer.from('fixture'),mime),'인식 결과');
+  await p.followup({},{question:'q',answer:{text:'a'}});await p.evaluate({settings:POLICY,turns:[]});
+  assert.equal(requests.length,6);assert.equal(p.status.voiceProvider,'groq');assert.equal(p.status.model,'unchanged-text-model');
+ }finally{globalThis.fetch=original;}
+});
+
+test('Groq 키 누락·잘못된 제공자는 다른 제공자로 자동 전송하지 않음',async()=>{
+ const original=globalThis.fetch;
+ try{globalThis.fetch=async()=>{assert.fail('must not send');};
+  for(const name of ['groq','unknown']){
+   const p=createProvider({AI_PROVIDER:'openai',OPENAI_API_KEY:'openai-test',TRANSCRIPTION_PROVIDER:name,TRANSCRIPTION_MODEL:'whisper-large-v3-turbo'});
+   assert.equal(p.status.voice,'disconnected');await assert.rejects(p.transcribe(Buffer.from('fixture'),'audio/wav'),{status:503});
+  }
+ }finally{globalThis.fetch=original;}
+});
+
+test('Groq 거부·연결 실패·빈 응답·긴 응답은 비밀정보 없이 오류 처리',async()=>{
+ const original=globalThis.fetch;const p=createProvider({TRANSCRIPTION_PROVIDER:'groq',TRANSCRIPTION_MODEL:'whisper-large-v3-turbo',GROQ_API_KEY:'groq-test'});
+ try{
+  for(const status of [401,429,500]){globalThis.fetch=async()=>({ok:false,status,json:async()=>({error:'private groq-test'})});await assert.rejects(p.transcribe(Buffer.from('fixture'),'audio/wav'),e=>e.status===503&&!e.message.includes('groq-test'));}
+  globalThis.fetch=async()=>{throw new Error('private groq-test');};await assert.rejects(p.transcribe(Buffer.from('fixture'),'audio/wav'),e=>e.status===503&&!e.message.includes('groq-test'));
+  for(const text of ['', ' ', 'a'.repeat(12001)]){globalThis.fetch=async()=>({ok:true,json:async()=>({text})});await assert.rejects(p.transcribe(Buffer.from('fixture'),'audio/wav'),{status:502});}
+ }finally{globalThis.fetch=original;}
+});
+
 test('기존 동의 미선택 기록도 요청 시 추가 질문·평가 전송 가능, 동의 이력은 변경하지 않음',async()=>{
  const original=globalThis.fetch;let calls=0;
  try{

@@ -12,8 +12,8 @@ const realFetch=globalThis.fetch;
 const calls=[];
 globalThis.fetch=async(url,options)=>{
  const started=Date.now();const r=await realFetch(url,options);
- if(String(url).startsWith('https://api.openai.com/')){
-  const entry={path:new URL(url).pathname,status:r.status,ms:Date.now()-started};
+ if(['api.openai.com','api.groq.com'].includes(new URL(url).hostname)){
+  const entry={host:new URL(url).hostname,path:new URL(url).pathname,status:r.status,ms:Date.now()-started};
   if(!r.ok){const d=await r.clone().json().catch(()=>({}));entry.code=/^[a-z_0-9-]+$/i.test(d.error?.code||'')?d.error.code:'unknown';}
   calls.push(entry);console.log(JSON.stringify(entry));
  }
@@ -26,11 +26,12 @@ if(process.argv.includes('--make-audio')){
 }
 const reservation=createServer();await new Promise(r=>reservation.listen(0,'127.0.0.1',r));const port=reservation.address().port;await new Promise(r=>reservation.close(r));
 const origin=`http://127.0.0.1:${port}`;
-const app=await createApp({env:{...process.env,APP_ORIGIN:origin},dbPath:':memory:',dev:true,provider:createProvider(process.env)});
+// This isolated loopback/in-memory harness must not inherit production login restrictions.
+const app=await createApp({env:{...process.env,NODE_ENV:'test',APP_ORIGIN:origin},dbPath:':memory:',dev:true,provider:createProvider(process.env)});
 await new Promise(r=>app.server.listen(port,'127.0.0.1',r));
 let cookie='',csrf='';
 async function api(path,data,mime){const r=await fetch(origin+path,{method:data===undefined?'GET':'POST',headers:{Cookie:cookie,Origin:origin,'X-CSRF-Token':csrf,...(data===undefined?{}:{'Content-Type':mime||'application/json'})},body:data===undefined?undefined:mime?data:JSON.stringify(data)});if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];const body=await r.json();assert.ok(r.ok,JSON.stringify(body));return body;}
-const report={models:{text:process.env.AI_MODEL,speech:process.env.TRANSCRIPTION_MODEL},syntheticAudio:true,checks:[],calls};
+const report={models:{text:process.env.AI_MODEL,speech:process.env.TRANSCRIPTION_MODEL,speechProvider:process.env.TRANSCRIPTION_PROVIDER||process.env.AI_PROVIDER},syntheticAudio:true,checks:[],calls};
 try{
  await api('/auth/dev',{id:'dev-student-a'});csrf=(await api('/api/me')).csrf;
  const qs=await api('/api/questions');
@@ -54,5 +55,8 @@ try{
  report.checks.push({name:'evaluation',passed:true,score:i.result.score,items:i.result.items,summary:i.result.summary});
  const before=calls.length;await api(base+'/evaluate',{});assert.equal(calls.length,before);
  report.checks.push({name:'completed-evaluation-no-repeat-api',passed:true});
+ const speechHost=process.env.TRANSCRIPTION_PROVIDER==='groq'?'api.groq.com':'api.openai.com';
+ assert.equal(calls.filter(c=>c.path.endsWith('/audio/transcriptions')&&c.host===speechHost&&c.status===200).length,3);
+ assert.equal(calls.filter(c=>c.path==='/v1/responses'&&c.host==='api.openai.com'&&c.status===200).length,2);
  console.log(JSON.stringify({checks:report.checks.map(x=>({name:x.name,passed:x.passed})),calls}));
 }finally{await writeFile(new URL('live-report.json',audioDir),JSON.stringify(report,null,2));await app.close();}
