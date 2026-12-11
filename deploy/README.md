@@ -1,3 +1,19 @@
+## 2026-12-12 영상 저장소·교수자 열람 배포 완료
+
+사용자가 다운로드한 전용 S3 연결 JSON을 확인해 SSH 표준입력으로 전달했다. 비밀값은 로그·Git에 저장하지 않았다. 서버 `/etc/mock-interview.env`는 root:root 0600이며 MEDIA_ENABLED=true, PROFESSOR_SCOPE=all-new, FFMPEG_PATH=/usr/bin/ffmpeg, VIDEO_STAGING_PATH=/var/lib/mock-interview/video-staging을 적용했다. 다운로드 원본은 사용자 PC에 남아 있다.
+
+- 활성 릴리스: `/opt/mock-interview/releases/20261212-media1`; 이전 `/opt/mock-interview/releases/20261208-bank1`. S3 실제 검증 후 `media-s3-passed.json`의 파일 해시를 다시 대조하고 활성화했다.
+- 신규 안내 확인 면접은 전체 교수자 열람. 과거 면접 6건의 권한·내용·평가와 사용자 역할은 유지. 관리자 1명/교수자 1명/학생 4명의 역할을 변경하지 않았다.
+- DB 백업: `/var/lib/mock-interview/backups/before-media-20261212.sqlite` (0600), 설정 백업: `/etc/mock-interview.before-media-20261212.env` (0600). 새 SQLite 테이블 마이그레이션 없음.
+- 실제 S3 업로드·동일 바이트 다운로드·교수자 Range·비로그인/타 학생 차단·공개 URL 차단·삭제 검증 통과. 공개 HTTPS/정적파일 해시/카메라 정책/모델/WASM 확인 통과. 상세 재현은 VALIDATION.md.
+- 자동 영상 만료·새 서버·유료 요금제 증설은 설정하지 않았다. 영상 저장료는 누적되며 전용 키는 자동 만료되지 않는다. 외부 DB 백업·S3 객체 버전 복구 기능을 추가한 것은 아니다.
+
+복구: 신규 기록이 없다면 서비스를 중단하고 이전 코드 링크와 설정 백업을 복구한 뒤 시작한다. 신규 practice 기록이 생겼다면 DB를 과거 백업으로 덮어쓰지 않는다. 새 코드 유지 상태에서 MEDIA_ENABLED=false/PROFESSOR_SCOPE=assigned로 영상과 권한 확대를 비활성화하고 데이터를 보존한 수정 배포를 한다. 영상 비활성화 시 기존 영상 면접 진행도 영향을 받을 수 있어 안내/복구가 필요하다. 현재 자동 복구는 실행하지 않았고 새 버전이 정상 응답한다.
+
+아래 준비·보류 문구는 배포 전 이력이다.
+
+---
+
 ## 2026-12-12 운영 전환 요청 후 준비 상태
 
 사용자가 AWS 영상 저장소 연결·전체 교수자 열람 활성화·배포를 요청했다. 신규 안내 확인 기록 대상 all-new 적용이며 기존 기록은 이전 권한을 유지한다.
