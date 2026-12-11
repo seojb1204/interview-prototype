@@ -1,0 +1,54 @@
+import {createHash,randomUUID} from 'node:crypto';
+import {requireThat} from './domain.mjs';
+import {currentTurn} from './practice.mjs';
+import {normalizeAudio,analyzeNormalized} from './audio-processing.mjs';
+
+// A recording is streamed while the answer window is open. Client timestamps
+// never authorize late audio. Recognition may finish after the server deadline.
+export class VoiceSessions {
+  constructor(store,provider,ffmpeg){this.store=store;this.provider=provider;this.ffmpeg=ffmpeg;this.buffers=new Map();this.jobs=new Map();}
+  check(actor,id,turnId,attempt){const i=this.store.own(actor,id),t=currentTurn(i,turnId);requireThat(t.voice?.id===attempt&&!['discarded','complete'].includes(t.voice.status),409,'녹음 시도가 변경되었습니다.');return {i,t};}
+  receive(actor,id,turnId,attempt,seq,mime,bytes,receivedAt=Date.now()){
+    const {i,t}=this.check(actor,id,turnId,attempt);
+    requireThat(!t.voice.processing,409,'인식이 시작되어 녹음을 추가할 수 없습니다.');
+    requireThat(Number.isInteger(seq)&&seq>=0&&seq<3600,400,'녹음 조각 번호가 잘못되었습니다.');
+    requireThat(['audio/webm','audio/mp4','audio/ogg','audio/wav'].includes(mime.split(';')[0]),400,'지원하지 않는 음성 형식입니다.');
+    let v=this.buffers.get(attempt);const hash=createHash('sha256').update(bytes).digest('hex');
+    if(v?.parts[seq]){requireThat(v.parts[seq].hash===hash,409,'같은 번호의 녹음이 변경되었습니다.');return {accepted:seq};}
+    requireThat(!t.clock||receivedAt<t.clock.deadline+(this.ffmpeg?120000:0),409,'녹음 전송 허용 시간이 지났습니다. 마감 후 녹음은 추가할 수 없습니다.');
+    if(!v){for(const [key,old] of this.buffers)if(old.at<Date.now()-30*60000)this.buffers.delete(key);v={parts:[],size:0,mime,at:Date.now()};this.buffers.set(attempt,v);}
+    requireThat([...this.buffers.values()].reduce((sum,x)=>sum+x.size,0)+bytes.length<=64*1024*1024,503,'동시 녹음 처리 용량을 초과했습니다. 잠시 후 다시 시도하세요.');
+    requireThat(seq===v.parts.length&&mime===v.mime&&bytes.length>0&&bytes.length<=2*1024*1024&&v.size+bytes.length<=20*1024*1024,400,'녹음 순서·크기·형식을 확인하세요.');
+    v.parts.push({bytes,hash});v.size+=bytes.length;t.voice.status='uploaded';t.voice.receivedParts=v.parts.length;this.store.save(i);return {accepted:seq};
+  }
+  async finish(actor,id,b){
+    const i=this.store.own(actor,id),t=i.turns.find(t=>t.id===b.turnId);requireThat(t,404,'질문이 없습니다.');
+    if(t.voice?.id===b.attemptId&&(t.answer||t.voice.status==='review'))return i;
+    const key=id+':'+b.attemptId;if(this.jobs.has(key))return this.jobs.get(key);
+    requireThat(this.jobs.size<2,503,'다른 음성을 처리 중입니다. 잠시 후 같은 녹음으로 다시 시도하세요.');
+    const job=this.execute(actor,id,b);this.jobs.set(key,job);try{return await job;}finally{this.jobs.delete(key);}
+  }
+  async execute(actor,id,b){
+    let {i,t}=this.check(actor,id,b.turnId,b.attemptId);const v=this.buffers.get(b.attemptId);
+    requireThat(v&&v.parts.length===b.parts&&v.size>0,409,'녹음 전송이 완료되지 않았습니다. 같은 녹음으로 다시 시도하세요.');
+    const baseVersion=t.draftVersion;t.voice.processing=true;this.store.save(i);
+    try{
+      let bytes=Buffer.concat(v.parts.map(p=>p.bytes)),mime=v.mime,normalized;
+      if(this.ffmpeg){const max=t.clock?Math.min(610,(t.clock.deadline-t.voice.startedAt)/1000):610;normalized=await normalizeAudio(bytes,max,this.ffmpeg);bytes=normalized.bytes;mime=normalized.mime;}
+      const preliminary=normalized?analyzeNormalized(normalized,''):null;
+      requireThat(preliminary?.reason!=='음성 입력이 너무 작거나 없습니다.',422,'음성 입력이 너무 작거나 없습니다. 다시 녹음하세요.');
+      const transcript=await this.provider.transcribe(bytes,mime);
+      requireThat(typeof transcript==='string'&&transcript.trim()&&transcript.length<=12000,502,'음성을 인식하지 못했습니다. 다시 시도하거나 재녹음하세요.');
+      ({i,t}=this.check(actor,id,b.turnId,b.attemptId));requireThat(t.draftVersion===baseVersion,409,'다른 창에서 답변이 변경되었습니다. 저장된 답변을 확인하세요.');
+      t.transcriptionVersion=(t.transcriptionVersion||0)+1;t.transcripts||=[];t.transcripts.push({version:t.transcriptionVersion,text:transcript,at:new Date().toISOString()});
+      t.originalTranscript=transcript;t.draft=transcript;t.draftVersion++;t.voice.processing=false;
+      t.speechAnalysis=normalized?analyzeNormalized(normalized,transcript):{version:1,status:'unavailable',reason:'서버 음성 분석기가 아직 설정되지 않았습니다.',pronunciation:'unvalidated'};
+      const review=i.settings.practice?.reviewTranscript&&(!t.clock||Date.now()<t.clock.deadline);
+      t.voice.status=review?'review':'complete';
+      this.store.transaction(()=>{
+        if(i.saveAudio){t.audioId||=randomUUID();this.store.db.prepare('INSERT INTO audio VALUES(?,?,?,?,?) ON CONFLICT(interview,turn) DO UPDATE SET mime=excluded.mime,bytes=excluded.bytes').run(t.audioId,id,t.id,mime.split(';')[0],bytes);}
+        this.store.save(i);if(!review)i=this.store.answer(actor,id,{turnId:t.id,text:transcript,version:t.draftVersion,skipped:false},true);
+      });this.buffers.delete(b.attemptId);return i;
+    }catch(e){const latest=this.store.own(actor,id),turn=latest.turns.find(x=>x.id===b.turnId);if(turn.voice?.id===b.attemptId){turn.voice.processing=false;turn.voice.status='failed';this.store.save(latest);}throw e;}
+  }
+}

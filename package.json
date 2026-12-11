@@ -2,12 +2,17 @@
   "name": "interview-practice-prototype",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=24.0.0"},
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.mjs",
     "dev": "node --env-file-if-exists=.env server.mjs --dev",
     "demo": "node --env-file-if-exists=.env server.mjs --dev --demo",
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check server.mjs && node --check google-auth.mjs && node --check domain.mjs && node --check provider.mjs && node --check question-bank.mjs && node --check evaluation.mjs && node --check public/app.js"
+    "check": "node scripts/check.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.3.0"
   }
 }

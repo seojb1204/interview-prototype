@@ -21,6 +21,23 @@ async function harness(provider,dev=true,env={}) {
   return {app,client,origin};
 }
 
+test('HTTP: 전체 교수자 신규 공개·영상 인증/범위 요청/삭제·세션 권한 해제',async()=>{
+ const {app,client}=await harness(undefined,true,{MEDIA_ENABLED:'true',PROFESSOR_SCOPE:'all-new'});try{
+  const a=await client('student-a'),b=await client('student-b'),p=await client('professor'),admin=await client('admin'),guest=await client();
+  let i=(await a('/api/interviews',{mode:'basic',saveAudio:false,requestId:'media-http',sharingNoticeAccepted:true,practice:{prepareSeconds:0,answerSeconds:30,video:true}})).body;const turn=i.turns[0].id;
+  assert.equal((await p('/api/interviews/'+i.id)).status,200);assert.equal((await b('/api/interviews/'+i.id)).status,403);
+  await a(`/api/interviews/${i.id}/prepare`,{turnId:turn});i=(await a(`/api/interviews/${i.id}/voice-begin`,{turnId:turn})).body;const attemptId=i.turns[0].voice.id;
+  const upload=(await a(`/api/interviews/${i.id}/video-begin`,{turnId:turn,attemptId,mime:'video/webm',background:'original'})).body.uploadId;
+  assert.equal((await b(`/api/interviews/${i.id}/video-chunk?upload=${upload}&seq=0`,Buffer.from('videodata'),{raw:true,headers:{'Content-Type':'video/webm'}})).status,403);
+  assert.equal((await a(`/api/interviews/${i.id}/video-chunk?upload=${upload}&seq=0`,Buffer.from('videodata'),{raw:true,headers:{'Content-Type':'video/webm'}})).status,200);
+  assert.equal((await a(`/api/interviews/${i.id}/video-finish`,{uploadId:upload,parts:1,duration:1})).status,200);
+  const url=`/api/interviews/${i.id}/video/${turn}`;
+  assert.equal((await guest(url)).status,401);assert.equal((await b(url)).status,403);const r=await p(url,undefined,{headers:{Range:'bytes=1-3'}});assert.equal(r.status,206);assert.equal(r.body,'ide');assert.equal(r.headers.get('cache-control'),'no-store');
+  await admin('/api/admin/role',{id:'dev-professor',role:'student'});assert.equal((await p(url)).status,401);
+  assert.equal((await b(`/api/interviews/${i.id}/video-delete`,{turnId:turn})).status,403);assert.equal((await a(`/api/interviews/${i.id}/video-delete`,{turnId:turn})).status,200);assert.equal((await a(url)).status,404);
+ }finally{await app.close();}
+});
+
 test('HTTP: 항공사 출제·내부 출처 비공개·타인 수정 차단·묶음 결과 5개·미답변0',async()=>{
  const {app,client}=await harness();try{
   const a=await client('student-a'),b=await client('student-b'),admin=await client('admin');

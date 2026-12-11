@@ -8,6 +8,12 @@ import { createProvider, Jobs } from './provider.mjs';
 import { POLICY } from './policy.mjs';
 import { AIRLINES, BANK_VERSION } from './question-bank.mjs';
 import { verifyGoogleToken, googleJson } from './google-auth.mjs';
+import {prepareTurn,beginVoice,discardVoice,expireTurn,writable} from './practice.mjs';
+import {VoiceSessions} from './voice.mjs';
+import {LocalObjects,S3Objects} from './object-store.mjs';
+import {VideoUploads} from './video.mjs';
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 
 const ROOT=path.dirname(fileURLToPath(import.meta.url));
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -26,6 +32,11 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
   const filename=dbPath||path.resolve(ROOT,env.DB_PATH||(dev?'data/development.sqlite':'data/interview.sqlite'));
   if(filename!==':memory:')await mkdir(path.dirname(filename),{recursive:true});
   const store=new Store(filename);provider ||=createProvider(env,demo);const jobs=new Jobs(store,provider), oauth=new Map(), voiceJobs=new Map();
+  const voice=new VoiceSessions(store,provider,env.FFMPEG_PATH);
+  const mediaEnabled=env.MEDIA_ENABLED==='true';
+  const objects=mediaEnabled?(dev?new LocalObjects(path.join(ROOT,'data/private-video')):new S3Objects(env)):null;
+  const videos=objects?new VideoUploads(store,objects,path.resolve(env.VIDEO_STAGING_PATH||(filename===':memory:'?path.join(ROOT,'data/video-staging'):path.join(path.dirname(filename),'video-staging')))):null;
+  store.professorScope=env.PROFESSOR_SCOPE==='all-new'?'all-new':'assigned';
   const secure=urlOrigin.protocol==='https:'?'; Secure':'';
   if(dev)for(const [id,name,role] of [['student-a','김하늘','student'],['student-b','이서윤','student'],['professor','박교수','professor'],['admin','관리자','admin']])store.addUser('dev-'+id,id+'@example.test',name,role);
   function session(req) {
@@ -42,17 +53,18 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
   function sameOrigin(req) {requireThat(req.headers.origin===origin,403,'허용되지 않은 요청 출처입니다.');}
   const server=http.createServer(async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
-    res.setHeader('Permissions-Policy','microphone=(self), camera=()');
+    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    res.setHeader('Permissions-Policy',`microphone=(self), camera=${mediaEnabled?'(self)':'()'}`);
     try {
       requireThat(req.headers.host===urlOrigin.host,403,'허용되지 않은 호스트입니다.');
       const url=new URL(req.url,origin), p=url.pathname, method=req.method;
       if(p==='/healthz' && method==='GET') {store.db.prepare('SELECT 1').get();return send(res,200,{status:'ok'});}
-      if(method==='GET' && ['/','/app.js','/style.css'].includes(p)) {
+      if(method==='GET'&&mediaEnabled&&(p==='/models/selfie_segmenter.tflite'||/^\/vendor\/(vision_bundle.mjs|wasm\/vision_wasm_(?:module_)?internal\.(?:js|wasm))$/.test(p))){const file=p.startsWith('/vendor/')?path.join(ROOT,'node_modules/@mediapipe/tasks-vision',p.slice(8)):path.join(ROOT,'public',p);res.writeHead(200,{'Content-Type':p.endsWith('.mjs')||p.endsWith('.js')?'text/javascript':p.endsWith('.wasm')?'application/wasm':'application/octet-stream','Cache-Control':'public,max-age=86400'});return res.end(await readFile(file));}
+      if(method==='GET' && ['/','/app.js','/style.css','/practice-ui.js','/speech-analysis.js','/video-capture.js'].includes(p)) {
         const file=p==='/'?'index.html':p.slice(1), type=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html';
         res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'});res.end(await readFile(path.join(ROOT,'public',file)));return;
       }
-      if(p==='/api/status' && method==='GET')return send(res,200,{dev,policy:POLICY,airlines:env.BANK_ENABLED==='false'?{}:AIRLINES,bankVersion:BANK_VERSION,ai:provider.status,google:Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)?'configured-unverified':'disconnected'});
+      if(p==='/api/status' && method==='GET')return send(res,200,{dev,mediaEnabled,professorScope:store.professorScope,policy:POLICY,airlines:env.BANK_ENABLED==='false'?{}:AIRLINES,bankVersion:BANK_VERSION,ai:provider.status,google:Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)?'configured-unverified':'disconnected'});
       if(p==='/auth/dev' && method==='POST') {
         requireThat(dev && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress),404,'경로를 찾을 수 없습니다.');sameOrigin(req);
         const b=await json(req),user=store.user(b.id);requireThat(user && user.id.startsWith('dev-'),400,'개발 계정을 선택하세요.');
@@ -84,15 +96,24 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       if(p==='/api/questions' && method==='GET')return send(res,200,store.questions().filter(q=>actor.role!=='student'||!q.metadata));
       if(p==='/api/consent' && method==='POST'){store.consent(actor,(await json(req)).granted);return send(res,200,{ok:true});}
       if(p==='/api/interviews' && method==='GET')return send(res,200,store.list(actor).map(i=>({id:i.id,owner:i.owner,studentName:i.studentName,createdAt:i.createdAt,mode:i.mode,status:i.status,hidden:i.hidden,score:i.result?.score,mock:i.result?.mock})));
-      if(p==='/api/interviews' && method==='POST'){const b=await json(req);requireThat(env.BANK_ENABLED!=='false'||b.airline===undefined,503,'항공사 질문은행 점검 중입니다. 기존 질문으로 연습해 주세요.');return send(res,201,store.start(actor,b));}
-      const match=p.match(/^\/api\/interviews\/([^/]+)(?:\/(draft|answer|followup|evaluate|hide|feedback|transcribe))?$/);
+      if(p==='/api/interviews' && method==='POST'){const b=await json(req);requireThat(!b.practice?.video||mediaEnabled,503,'영상 저장 기능은 아직 운영에 활성화되지 않았습니다.');requireThat(env.BANK_ENABLED!=='false'||b.airline===undefined,503,'항공사 질문은행 점검 중입니다. 기존 질문으로 연습해 주세요.');return send(res,201,store.start(actor,b));}
+      const mediaMatch=p.match(/^\/api\/interviews\/([^/]+)\/video\/([^/]+)$/);
+      if(mediaMatch&&method==='GET'){requireThat(videos,503,'영상 기능이 비활성화되었습니다.');const i=store.read(actor,mediaMatch[1]),t=i.turns.find(t=>t.id===mediaMatch[2]);requireThat(t?.video?.key,404,'보관된 영상이 없습니다.');const r=await objects.get(t.video.key,req.headers.range);res.writeHead(r.status,{'Content-Type':t.video.mime,'Cache-Control':'no-store',...r.headers});await pipeline(r.body instanceof Readable?r.body:Readable.fromWeb(r.body),res);return;}
+      const match=p.match(/^\/api\/interviews\/([^/]+)(?:\/(draft|answer|followup|evaluate|hide|feedback|transcribe|prepare|voice-begin|voice-chunk|voice-finish|voice-discard|expire|video-begin|video-chunk|video-finish|video-cancel|video-delete))?$/);
       if(match) {
         const [,id,action]=match;
         if(!action && method==='GET')return send(res,200,store.read(actor,id));
         requireThat(method==='POST',405,'지원하지 않는 요청 방식입니다.');
+        if(action?.startsWith('video-'))requireThat(videos,503,'영상 기능이 비활성화되었습니다.');
+        if(action==='video-chunk'){videos.own(actor,id,url.searchParams.get('upload'));return send(res,200,await videos.chunk(actor,id,url.searchParams.get('upload'),Number(url.searchParams.get('seq')),await body(req,4*1024*1024)));}
+        if(action==='voice-chunk'){
+          const receivedAt=Date.now(),turnId=url.searchParams.get('turn'),attempt=url.searchParams.get('attempt');voice.check(actor,id,turnId,attempt);
+          const bytes=await body(req,2*1024*1024);return send(res,200,voice.receive(actor,id,turnId,attempt,Number(url.searchParams.get('seq')),req.headers['content-type']||'',bytes,receivedAt));
+        }
         if(action==='transcribe') {
           let i=store.own(actor,id);const turnId=url.searchParams.get('turn'),t=i.turns.find(t=>t.id===turnId);
           requireThat(i.status==='active' && t && !t.answer && i.turns.find(t=>!t.answer)?.id===turnId,409,'현재 질문의 음성만 인식할 수 있습니다.');
+          requireThat(!i.settings.practice,409,'새 면접의 녹음 처리 경로를 사용하세요.');
           const mime=req.headers['content-type']?.split(';')[0];requireThat(['audio/webm','audio/ogg','audio/mp4','audio/wav'].includes(mime),400,'지원하지 않는 녹음 형식입니다.');
           const key=id+':'+turnId;requireThat(!voiceJobs.has(key),409,'음성 인식이 이미 진행 중입니다.');voiceJobs.set(key,true);
           try {
@@ -109,6 +130,15 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
           }finally{voiceJobs.delete(key);}
         }
         const b=await json(req);
+        if(action==='video-begin')return send(res,200,await videos.begin(actor,id,b));
+        if(action==='video-finish')return send(res,200,await videos.finish(actor,id,b));
+        if(action==='video-cancel'){await videos.cancel(actor,id,b.uploadId);return send(res,200,{ok:true});}
+        if(action==='video-delete')return send(res,200,await videos.remove(actor,id,b.turnId));
+        if(action==='prepare')return send(res,200,{interview:prepareTurn(store,actor,id,b.turnId),serverNow:Date.now()});
+        if(action==='voice-begin'){const previous=store.own(actor,id).turns.find(t=>t.id===b.turnId)?.voice?.id;const i=beginVoice(store,actor,id,b);if(previous)voice.buffers.delete(previous);return send(res,200,i);}
+        if(action==='voice-discard'){const i=discardVoice(store,actor,id,b);voice.buffers.delete(b.attemptId);if(videos)await videos.discard(actor,id,b.attemptId);return send(res,200,store.get(id));}
+        if(action==='voice-finish')return send(res,200,await voice.finish(actor,id,b));
+        if(action==='expire')return send(res,200,expireTurn(store,actor,id,b.turnId));
         if(action==='draft')return send(res,200,store.draft(actor,id,b));
         if(action==='answer')return send(res,200,store.answer(actor,id,b));
         if(action==='followup'||action==='evaluate')return send(res,200,await jobs.run(actor,id,action));

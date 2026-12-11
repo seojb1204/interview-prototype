@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, randomInt } from 'node:crypto';
 import { POLICY, BANK_POLICY, EXAMPLES } from './policy.mjs';
 import { BANK, BANK_VERSION, AIRLINES, FOLLOWUP_CANDIDATES, selectBank } from './question-bank.mjs';
+import {configurePractice, writable} from './practice.mjs';
 
 export class Fault extends Error { constructor(status, message) { super(message); this.status = status; } }
 export function requireThat(ok, status, message) { if (!ok) throw new Fault(status, message); }
@@ -40,6 +41,7 @@ export class Store {
       i.status = i.status === 'evaluating' ? 'evaluation_failed' : 'followup_failed';
       i.error = '서버가 중단되었습니다. 저장된 답변으로 재시도할 수 있습니다.'; this.save(i);
     }
+    for(const i of this.all()){let changed=false;for(const t of i.turns)if(t.voice?.processing){t.voice.processing=false;t.voice.status='failed';changed=true;}if(changed)this.save(i);}
   }
   transaction(fn) { this.db.exec('BEGIN IMMEDIATE'); try { const r = fn(); this.db.exec('COMMIT'); return r; } catch(e) { this.db.exec('ROLLBACK'); throw e; } }
   user(id) { return this.db.prepare('SELECT * FROM users WHERE id=?').get(id); }
@@ -82,6 +84,7 @@ export class Store {
   save(i) { this.db.prepare('INSERT INTO interviews VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(i.id,i.owner,JSON.stringify(i)); return i; }
   allowed(actor, i) {
     if (actor.role === 'admin' || actor.id === i.owner) return true;
+    if(actor.role==='professor'&&this.professorScope==='all-new'&&i.visibility==='all-professors-v1')return true;
     const l = this.link(i.owner);
     return actor.role === 'professor' && l?.professor === actor.id && Boolean(l.consent) && l.epoch === i.consentEpoch && i.professor === actor.id;
   }
@@ -119,17 +122,21 @@ export class Store {
     const l=this.link(actor.id), i={id:randomUUID(),requestId,owner:actor.id,studentName:actor.name,createdAt:now(),mode:b.mode,saveAudio:b.saveAudio,
       aiProcessing:'automatic-v1',professor:l?.consent?l.professor:null,consentEpoch:l?.consent?l.epoch:null,
       settings:bankMode?{...BANK_POLICY,airline:b.airline,questionStyle:b.questionStyle,bankVersion:BANK_VERSION}:{...POLICY},status:'active',hidden:false,revision:0,turns:qs.map(q=>({id:randomUUID(),questionId:q.id,question:q.text,source:q.source,example:Boolean(q.example),category:q.category,metadata:q.metadata,parent:null,answer:null,draft:'',draftVersion:0})),feedback:[],result:null};
+    configurePractice(i,b);
+    if(this.professorScope==='all-new'){requireThat(b.sharingNoticeAccepted===true,400,'전체 교수자 열람 범위를 확인해 주세요.');i.visibility='all-professors-v1';i.sharingNoticeAt=now();}
     return this.save(i);
   }
   draft(actor,id,b) {
     const i=this.own(actor,id), t=i.turns.find(t=>t.id===b.turnId);
     requireThat(i.status==='active' && t && !t.answer && t.id===i.turns.find(t=>!t.answer)?.id,409,'현재 답변을 수정할 수 없습니다.');
+    if(i.settings.practice)requireThat(t.clock,409,'질문 준비를 시작하세요.');writable(t);
     requireThat(b.version===t.draftVersion,409,'다른 창에서 저장된 답변이 있습니다. 새로 열어 확인하세요.');
     t.draft=str(b.text); t.draftVersion++; this.save(i); return i;
   }
-  answer(actor,id,b) {
+  answer(actor,id,b,internal=false) {
     const i=this.own(actor,id), t=i.turns.find(t=>t.id===b.turnId); requireThat(t,400,'질문을 확인하세요.');
     if(t.answer) return i; // Immutable turn ID is the idempotency key.
+    if(!internal){if(i.settings.practice)requireThat(t.clock,409,'질문 준비를 시작하세요.');writable(t);}
     requireThat(i.status==='active' && t.id===i.turns.find(t=>!t.answer)?.id,409,'현재 질문만 답변할 수 있습니다.');
     requireThat(b.version===t.draftVersion,409,'저장 버전이 다릅니다. 새로 열어 확인하세요.');
     requireThat(typeof b.skipped==='boolean',400,'건너뛰기 상태가 필요합니다.');

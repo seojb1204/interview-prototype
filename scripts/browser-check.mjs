@@ -9,10 +9,10 @@ const origin=`http://127.0.0.1:${port}`,app=await createApp({env:{APP_ORIGIN:ori
 let browser;try{
  browser=await chromium.launch({headless:true,channel:'chrome'});const page=await browser.newPage({viewport:{width:1280,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin);await page.getByRole('button',{name:'학생 A',exact:true}).click();await page.getByRole('button',{name:'면접 시작하기',exact:true}).click();
- await page.locator('#airline').waitFor();assert.equal(await page.locator('#airline option').count(),7);await page.locator('#airline').selectOption('LJ');await page.locator('#question-style').selectOption('mixed');await page.locator('input[value=followup]').check();
+ await page.locator('#airline').waitFor();await page.locator('#prepare-seconds').fill('0');assert.equal(await page.locator('#airline option').count(),7);await page.locator('#airline').selectOption('LJ');await page.locator('#question-style').selectOption('mixed');await page.locator('input[value=followup]').check();
  await mkdir('test-results/bank',{recursive:true});await page.screenshot({path:'test-results/bank/setup.png',fullPage:true});
- await page.getByRole('button',{name:'면접 시작하기 →',exact:true}).click();await page.locator('#answer-text').fill('요청을 먼저 확인하고 동료와 협력하겠습니다.');await page.getByRole('button',{name:'답변 완료 →',exact:true}).click();
- await page.getByRole('heading',{name:'그 판단의 이유를 구체적으로 설명해 주세요.'}).waitFor();await page.locator('#answer-text').fill('긴급한 요청을 우선하고 담당 동료에게 필요한 정보를 전달한 뒤 확인하겠습니다.');await page.getByRole('button',{name:'답변 완료 →',exact:true}).click();
+ await page.getByRole('button',{name:'면접 시작하기 →',exact:true}).click();await page.locator('#text-answer summary').click();await page.locator('#answer-text').fill('요청을 먼저 확인하고 동료와 협력하겠습니다.');await page.getByRole('button',{name:'답변 완료 →',exact:true}).click();
+ await page.getByRole('heading',{name:'그 판단의 이유를 구체적으로 설명해 주세요.'}).waitFor();await page.locator('#text-answer summary').click();await page.locator('#answer-text').fill('긴급한 요청을 우선하고 담당 동료에게 필요한 정보를 전달한 뒤 확인하겠습니다.');await page.getByRole('button',{name:'답변 완료 →',exact:true}).click();
  for(let n=0;n<4;n++){await page.getByRole('button',{name:'건너뛰기',exact:true}).click();}
  await page.getByRole('button',{name:'면접 종료하고 평가 받기',exact:true}).click();await page.getByRole('heading',{name:'오늘의 연습을 돌아보세요.'}).waitFor();
  assert.match(await page.locator('.score').innerText(),/^15/);assert.equal(await page.locator('h4').count(),1);assert.match(await page.locator('main').innerText(),/미답변 0점/);
