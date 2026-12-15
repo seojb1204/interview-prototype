@@ -1,0 +1,216 @@
+{
+  "synthetic": true,
+  "model": "gpt-6-luna",
+  "date": "2026-12-15",
+  "inputHash": "d631180c51b86f11ac6b1b0f24ea01b1656b6d480fbf274c9b7af7755e1b6ecc",
+  "promptHash": "8bdb694e3376b90da79ccff39d5ea69453f79a554710eccae0be41ec280494d4",
+  "ids": [
+    "specific",
+    "ordinary",
+    "padded",
+    "offtopic",
+    "conflict"
+  ],
+  "observations": [
+    {
+      "items": [
+        {
+          "turnId": "turn-0",
+          "status": "answered",
+          "observations": [
+            {
+              "answerIndex": 1,
+              "quote": "두 승객의 요청을 듣고 더 긴급한 일부터 처리하겠습니다.",
+              "checks": [
+                "I1",
+                "I2",
+                "I3",
+                "E1",
+                "E2",
+                "S1",
+                "S2",
+                "J1",
+                "J2"
+              ]
+            },
+            {
+              "answerIndex": 1,
+              "quote": "기다릴 분께 이유를 설명하고 동료와 역할을 나눈 뒤, 두 분께 해결됐는지 다시 묻겠습니다.",
+              "checks": [
+                "I4",
+                "E3",
+                "E4",
+                "S3",
+                "S4",
+                "J3",
+                "J4"
+              ]
+            }
+          ],
+          "conflicts": []
+        },
+        {
+          "turnId": "turn-1",
+          "status": "answered",
+          "observations": [
+            {
+              "answerIndex": 1,
+              "quote": "요청을 듣고 제가 바쁘면 동료에게 부탁하겠습니다.",
+              "checks": [
+                "I1",
+                "I3",
+                "E1",
+                "E3",
+                "S1",
+                "S2",
+                "S3",
+                "J1",
+                "J3"
+              ]
+            }
+          ],
+          "conflicts": []
+        },
+        {
+          "turnId": "turn-2",
+          "status": "answered",
+          "observations": [
+            {
+              "answerIndex": 1,
+              "quote": "모든 고객은 저에게 소중합니다. 모든 고객을 항상 최우선으로 생각합니다. 처음부터 끝까지 언제나 한결같이 누구보다 친절하고 성실하게 최선을 다해 모든 고객을 만족시키는 사람이 되겠습니다.",
+              "checks": [
+                "I3",
+                "S1",
+                "J4"
+              ]
+            }
+          ],
+          "conflicts": []
+        },
+        {
+          "turnId": "turn-3",
+          "status": "unrelated",
+          "observations": [],
+          "conflicts": []
+        },
+        {
+          "turnId": "turn-4",
+          "status": "answered",
+          "observations": [],
+          "conflicts": [
+            {
+              "answerIndex": 1,
+              "quote": "도움이 더 급한 분을 먼저 돕겠습니다."
+            },
+            {
+              "answerIndex": 1,
+              "quote": "같은 상황에서도 더 급한 요청은 절대로 먼저 처리하지 않습니다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "turnId": "turn-0",
+          "status": "answered",
+          "observations": [
+            {
+              "answerIndex": 1,
+              "quote": "두 승객의 요청을 듣고 더 긴급한 일부터 처리하겠습니다.",
+              "checks": [
+                "I1",
+                "I2",
+                "I3",
+                "E1",
+                "E2",
+                "S1",
+                "S2",
+                "J1",
+                "J2"
+              ]
+            },
+            {
+              "answerIndex": 1,
+              "quote": "기다릴 분께 이유를 설명하고 동료와 역할을 나눈 뒤, 두 분께 해결됐는지 다시 묻겠습니다.",
+              "checks": [
+                "I4",
+                "E3",
+                "E4",
+                "S3",
+                "S4",
+                "J3",
+                "J4"
+              ]
+            }
+          ],
+          "conflicts": []
+        },
+        {
+          "turnId": "turn-1",
+          "status": "answered",
+          "observations": [
+            {
+              "answerIndex": 1,
+              "quote": "요청을 듣고",
+              "checks": [
+                "I1",
+                "E1",
+                "J1"
+              ]
+            },
+            {
+              "answerIndex": 1,
+              "quote": "제가 바쁘면 동료에게 부탁하겠습니다.",
+              "checks": [
+                "I3",
+                "E3",
+                "S1",
+                "J3"
+              ]
+            }
+          ],
+          "conflicts": []
+        },
+        {
+          "turnId": "turn-2",
+          "status": "answered",
+          "observations": [
+            {
+              "answerIndex": 1,
+              "quote": "모든 고객은 저에게 소중합니다. 모든 고객을 항상 최우선으로 생각합니다. 처음부터 끝까지 언제나 한결같이 누구보다 친절하고 성실하게 최선을 다해 모든 고객을 만족시키는 사람이 되겠습니다.",
+              "checks": [
+                "I3",
+                "S1",
+                "J4"
+              ]
+            }
+          ],
+          "conflicts": []
+        },
+        {
+          "turnId": "turn-3",
+          "status": "unrelated",
+          "observations": [],
+          "conflicts": []
+        },
+        {
+          "turnId": "turn-4",
+          "status": "answered",
+          "observations": [],
+          "conflicts": [
+            {
+              "answerIndex": 1,
+              "quote": "도움이 더 급한 분을 먼저 돕겠습니다."
+            },
+            {
+              "answerIndex": 1,
+              "quote": "같은 상황에서도 더 급한 요청은 절대로 먼저 처리하지 않습니다."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

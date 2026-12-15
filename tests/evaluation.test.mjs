@@ -7,7 +7,8 @@ import { Store } from '../domain.mjs';
 import { createProvider, Jobs, validateEvaluation } from '../provider.mjs';
 import { groundedInput, compileGrounded } from '../grounded-evaluation.mjs';
 import { labelsFor, profileFor, coachingPrompt, CODES } from '../rubric.mjs';
-import { evaluateCorpus } from '../scripts/evaluation-check.mjs';
+import { evaluateCorpus, replaySample } from '../scripts/evaluation-check.mjs';
+import sample from '../fixtures/luna-20261215.json' with {type:'json'};
 import { cases, comparisons } from '../fixtures/evaluation-ko.mjs';
 import { batches, fixture, mockObservations } from '../fixtures/evaluation-fixture.mjs';
 
@@ -18,6 +19,46 @@ const score = rows => {
   return validateEvaluation(compileGrounded(mock(rows, i), i), i);
 };
 const env = { AI_MODEL: 'offline-only', AI_PROVIDER: 'openai', OPENAI_API_KEY: 'stub' };
+
+test('실제 Luna 합성 응답 2회는 동일한 입력과 프롬프트에서 점수, 초점, 인용을 검증한다',()=>{
+  const report=replaySample(sample);
+  assert.equal(report.runs,2);
+  assert.equal(report.quotes,58);
+  assert.deepEqual(report.failures,[]);
+  assert.ok(report.results.every(x=>x.range<=5 && x.focusVariants===1 && x.checkSetVariants===1));
+  assert.throws(()=>replaySample({...sample,inputHash:'changed'}),/do not match/);
+  const fake=structuredClone(sample);
+  fake.observations[0].items[0].observations[0].quote='없었던 말';
+  assert.ok(replaySample(fake).failures.length);
+});
+
+test('상황형에서 확인 뒤 한 조치의 순서는 인용을 묶거나 나눠도 동일하고 후속 조치와 구분한다',()=>{
+  const head='상대의 필요한 부분을 파악한 뒤';
+  const tail='제가 담당자에게 도움을 요청하겠습니다.';
+  const first='I1 E1 J1', second='I3 E3 S1 J3';
+  const together=(a,b,extra='')=>[1,a+' '+b,first+' '+second+' S2 S3'+extra];
+  const grade=(a,b,annotations)=>score([{...row('ordinary'),text:a+' '+b,annotations}]).items[0];
+  const whole=grade(head,tail,[together(head,tail)]);
+  const split=grade(head,tail,[[1,head,first],[1,tail,second]]);
+  assert.deepEqual(whole.scores,split.scores);
+  assert.deepEqual(whole.nextCheck,split.nextCheck);
+  assert.equal(whole.improvement,split.improvement);
+  assert.equal(split.criteria.find(c=>c.code==='S2').quote,head+' '+tail);
+  assert.ok(!whole.criteria.some(c=>c.code==='S3'));
+  const withCheck=tail+' 이후 해결됐는지 다시 묻겠습니다.';
+  assert.ok(grade(head,withCheck,[together(head,withCheck,' I4 E4')]).criteria.some(c=>c.code==='S3'));
+  const noLink='요청 사항은 파악했습니다.';
+  assert.ok(!grade(noLink,tail,[[1,noLink,first],[1,tail,second]]).criteria.some(c=>c.code==='S2'));
+  assert.ok(!grade(head,tail,[[1,head,first],[1,tail,'I3 S1']]).criteria.some(c=>c.code==='S2'));
+  // No joining across omitted text, repeated spans, or contradictions.
+  for(const gap of [' 할 수 없는 상황이라 ',' '+head+' ']){
+    const r=grade(head+gap,tail,[[1,head,first],[1,tail,second]]);
+    assert.ok(!r.criteria.some(c=>c.code==='S2'));
+  }
+  const contradictory=score([{...row('ordinary'),text:head+' '+tail,annotations:[[1,head,first],[1,tail,second]],
+    conflicts:[[1,head],[1,tail]]}]).items[0];
+  assert.ok(!contradictory.criteria.some(c=>c.code==='S2'));
+});
 
 test('6개 항공사 63문항의 유형별 기준과 변형 문항의 실제 질문 의도', () => {
   assert.equal(BANK.length, 63);

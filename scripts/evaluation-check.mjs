@@ -1,16 +1,31 @@
 // Strictly offline. Without a file, replay the synthetic annotations while
 // varying response order. With a file, audit saved raw observations on the
 // SAME synthetic prompts. There is intentionally no HTTP or --live branch.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compileGrounded, groundedInput } from '../grounded-evaluation.mjs';
+import { compileGrounded, groundedInput, groundedInstructions } from '../grounded-evaluation.mjs';
 import { validateEvaluation } from '../provider.mjs';
 import { cases, comparisons } from '../fixtures/evaluation-ko.mjs';
-import { batches, mockObservations } from '../fixtures/evaluation-fixture.mjs';
+import { batches, fixture, mockObservations } from '../fixtures/evaluation-fixture.mjs';
 
-export function evaluateCorpus(runs) {
-  const groups = batches();
+// Re-score the two actual responses independently. Both the prompt and the
+// user inputs are pinned, so an edited test cannot masquerade as a live run.
+export function replaySample(sample) {
+  const hash = text => createHash('sha256').update(text).digest('hex');
+  const rows = sample.ids.map(id => cases.find(row => row.id === id));
+  if (!sample.synthetic || rows.some(row=>!row) || new Set(rows).size !== rows.length ||
+      hash(groundedInstructions) !== sample.promptHash ||
+      hash(JSON.stringify(groundedInput(fixture(rows)))) !== sample.inputHash) {
+    throw Error('The captured requests do not match this prompt and corpus.');
+  }
+  return evaluateCorpus(sample.observations.map(bundle => [bundle]), rows);
+}
+
+export function evaluateCorpus(runs, selected) {
+  const groups = selected ? [{rows:selected,interview:fixture(selected)}] : batches();
+  const entries = selected || cases;
   const mock = !runs;
   if (mock) {
     runs = Array.from({ length: 5 }, (_, n) => groups.map(({ interview, rows }) => {
@@ -23,7 +38,7 @@ export function evaluateCorpus(runs) {
   if (!Array.isArray(runs) || runs.length < 2 || runs.some(run => !Array.isArray(run) || run.length !== groups.length)) {
     throw Error('Each run must include one raw result per batch. Supply at least two runs.');
   }
-  const stats = new Map(cases.map(row => [row.id, { id: row.id, scores: [], statuses: [], foci: [], anchors: [] }]));
+  const stats = new Map(entries.map(row => [row.id, { id: row.id, scores: [], statuses: [], foci: [], anchors: [] }]));
   const failures = [];
   let quotes = 0, pairChecks = 0;
   // Exact occurrence alone cannot detect a genuine sentence attached to
@@ -78,6 +93,7 @@ export function evaluateCorpus(runs) {
       }
     }
     for (const [a, b, relation] of comparisons) {
+      if (!stats.has(a) || !stats.has(b)) continue;
       const diff = stats.get(a).scores[n] - stats.get(b).scores[n];
       if (relation === 'same' ? !(Math.abs(diff) <= (mock ? 0 : 5)) : !(diff > 0)) {
         failures.push({ run: n + 1, pair: [a, b], relation });
@@ -93,7 +109,7 @@ export function evaluateCorpus(runs) {
       focusVariants: new Set(stat.foci).size, checkSetVariants: new Set(stat.anchors).size };
   });
   return { mode: mock ? 'synthetic-annotation-replay' : 'supplied-offline-responses',
-    cases: cases.length, runs: runs.length, pairChecks, quotes, correspondence, failures, results };
+    cases: entries.length, runs: runs.length, pairChecks, quotes, correspondence, failures, results };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -101,8 +117,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (flag === '--prompts') {
     console.log(JSON.stringify(batches().map(({ interview }) => groundedInput(interview)), null, 2));
   } else {
-    if (flag && flag !== '--replay') throw Error('Offline options: --prompts or --replay FILE');
-    const report = evaluateCorpus(flag ? JSON.parse(readFileSync(path, 'utf8')).runs : undefined);
+    if (flag && !['--replay','--sample'].includes(flag)) throw Error('Offline options: --prompts, --sample FILE or --replay FILE');
+    const data = flag ? JSON.parse(readFileSync(path, 'utf8')) : undefined;
+    if (flag === '--replay' && !Array.isArray(data?.runs)) throw Error('Missing evaluation runs.');
+    const report = flag === '--sample' ? replaySample(data) : evaluateCorpus(data?.runs);
     console.log(JSON.stringify(report, null, 2));
     if (report.failures.length) process.exitCode = 1;
   }

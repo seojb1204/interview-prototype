@@ -74,6 +74,36 @@ function checkedCitation(root, citation, sent) {
   return { sourceTurnId: source.id, quote };
 }
 
+// Order and follow-through are different. In a situation answer the model
+// may quote a request check and the ensuing action together or separately.
+// Use only confirmed, adjacent spans in the same answer and an explicit
+// sequence. Never infer a further action merely from the same two steps.
+function reconcileSequence(support, sent, root) {
+  const check = support.get('I1'), response = support.get('E3');
+  if (!check || !response || !support.has('I3') || check.sourceTurnId !== response.sourceTurnId) return;
+  const index = root.members.findIndex(m => m.id === check.sourceTurnId);
+  const text = sent.get(index + 1);
+  const begin = text.indexOf(check.quote), action = text.indexOf(response.quote);
+  if (begin < 0 || action < begin || begin !== text.lastIndexOf(check.quote) ||
+      action !== text.lastIndexOf(response.quote)) return;
+  const end = action + response.quote.length;
+  if (end < begin + check.quote.length || end - begin > 180) return;
+  if (action > begin + check.quote.length && !/^[\s,，]*$/u.test(text.slice(begin + check.quote.length,action))) return;
+  const quote = text.slice(begin,end);
+  // Both the initial check AND a concrete action were already confirmed.
+  // Do not award points for a connective, answer length or keywords alone.
+  const link = /(?:듣|묻|확인하|파악하|살피|여쭤보|들어보)고|(?:들은|물은|확인한|파악한|살핀|여쭤본|들어본)\s*(?:후|뒤|다음)/u.exec(check.quote);
+  if (!link || !quote.slice(link.index+link[0].length).match(/[가-힣]/u)) return;
+  if (!support.has('S2')) support.set('S2',{sourceTurnId:check.sourceTurnId,quote});
+  const order = support.get('S2');
+  if (order.sourceTurnId !== check.sourceTurnId || !quote.includes(order.quote)) return;
+  const next = support.get('S3');
+  if (!next || next.sourceTurnId !== check.sourceTurnId || !quote.includes(next.quote)) return;
+  const more = ['I4','E4','S4','J4','I2','E2'].some(code=>support.has(code));
+  const remainder = quote.slice(link.index+link[0].length);
+  if (!more && !/(?:하고|한\s*(?:다음|후|뒤)|이어서|그다음|[.!?]\s*\S)/u.test(remainder)) support.delete('S3');
+}
+
 function buildItem(root, item, weights) {
   const profile = profileFor(root), labels = labelsFor(profile);
   const first = root.members.find(t => t.answer?.text && !t.answer.skipped);
@@ -113,6 +143,7 @@ function buildItem(root, item, weights) {
     }
   }
   const conflicts = item.conflicts.map(cite => checkedCitation(root,cite,sent)).sort(chronological);
+  if (profile === '상황' && !conflicts.length) reconcileSequence(support, sent, root);
   if (conflicts.length) {
     requireThat(conflicts[0].quote.trim() !== conflicts[1].quote.trim(), 502, '모순으로 표시한 두 근거가 같습니다.');
     if (labels.S4 === '일관된 설명') support.delete('S4');
