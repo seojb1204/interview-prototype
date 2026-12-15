@@ -1,19 +1,194 @@
-import {randomUUID,createHash} from 'node:crypto';
-import {mkdir,appendFile,unlink,stat,readdir} from 'node:fs/promises';
+import { randomUUID, createHash } from 'node:crypto';
+import { mkdir, appendFile, unlink, stat, readdir, truncate } from 'node:fs/promises';
 import path from 'node:path';
-import {requireThat} from './domain.mjs';
-export class VideoUploads{
-  constructor(store,objects,temp){this.store=store;this.objects=objects;this.temp=temp;this.uploads=new Map();this.running=new Set();}
-  async begin(actor,id,b){const i=this.store.own(actor,id),t=i.turns.find(t=>t.id===b.turnId);requireThat(i.settings.practice?.video&&t&&!t.answer&&t.voice?.id===b.attemptId,409,'현재 녹화 시도를 확인하세요.');requireThat(['video/webm','video/mp4'].includes(b.mime?.split(';')[0]),400,'지원하지 않는 영상 형식입니다.');requireThat(['original','blur','office','warm','blue'].includes(b.background),400,'배경을 확인하세요.');
-    for(const [key,old] of this.uploads)if(old.createdAt<Date.now()-3600000&&!this.running.has(key)){requireThat(path.dirname(path.resolve(old.file))===path.resolve(this.temp),500,'임시 경로 오류');await unlink(old.file).catch(e=>{if(e.code!=='ENOENT')throw e;});this.uploads.delete(key);}
-    const existing=[...this.uploads.values()].find(x=>x.interview===id&&x.attempt===b.attemptId);if(existing)return {uploadId:existing.id};
-    requireThat([...this.uploads.values()].filter(x=>x.owner===actor.id).length<2&&this.uploads.size<10,429,'미완료 영상 업로드를 마치거나 취소한 뒤 다시 시작하세요.');
-    await mkdir(this.temp,{recursive:true,mode:0o700});for(const name of await readdir(this.temp)){if(!/^[a-f0-9-]{36}$/.test(name)||this.uploads.has(name))continue;const file=path.join(this.temp,name);requireThat(path.dirname(path.resolve(file))===path.resolve(this.temp),500,'임시 경로 오류');if((await stat(file)).mtimeMs<Date.now()-3600000)await unlink(file);}const key=randomUUID(),u={id:key,owner:actor.id,interview:id,turn:b.turnId,attempt:b.attemptId,mime:b.mime,background:b.background,parts:[],size:0,file:path.join(this.temp,key),createdAt:Date.now()};this.uploads.set(key,u);return {uploadId:key};}
-  own(actor,id,key){this.store.own(actor,id);const u=this.uploads.get(key);requireThat(u&&u.interview===id,404,'업로드를 찾을 수 없습니다.');return u;}
-  async chunk(actor,id,key,seq,bytes){const u=this.own(actor,id,key),i=this.store.own(actor,id),t=i.turns.find(t=>t.id===u.turn);requireThat(t.voice?.id===u.attempt&&!['discarded'].includes(t.voice.status),409,'폐기된 녹화입니다.');requireThat(!this.running.has(key),409,'영상 저장 중입니다.');const hash=createHash('sha256').update(bytes).digest('hex');if(u.parts[seq]){requireThat(u.parts[seq]===hash,409,'영상 조각이 변경되었습니다.');return {accepted:seq};}requireThat(Number.isInteger(seq)&&seq===u.parts.length&&bytes.length>0&&bytes.length<=4*1024*1024&&u.size+bytes.length<=200*1024*1024,400,'영상 조각 순서·크기를 확인하세요.');this.running.add(key);try{await appendFile(u.file,bytes,{mode:0o600});u.parts.push(hash);u.size+=bytes.length;return {accepted:seq};}finally{this.running.delete(key);}}
-  async finish(actor,id,b){let i=this.store.own(actor,id);const saved=i.turns.find(t=>t.video?.key===b.uploadId);if(saved)return i;const u=this.own(actor,id,b.uploadId);requireThat(!this.running.has(u.id),409,'영상 저장 중입니다.');requireThat(u.parts.length===b.parts&&u.size>0&&Number.isFinite(b.duration)&&b.duration>0&&b.duration<=610,400,'영상 전송 상태를 확인하세요.');const t=i.turns.find(t=>t.id===u.turn);requireThat(t.voice?.id===u.attempt&&t.voice.status!=='discarded',409,'폐기된 녹화입니다.');this.running.add(u.id);
-    try{await this.objects.put(u.id,u.file);i=this.store.own(actor,id);const latest=i.turns.find(t=>t.id===u.turn);if(latest.voice?.id!==u.attempt||latest.voice.status==='discarded'){await this.objects.delete(u.id);throw Error('폐기된 녹화입니다.');}const previous=latest.video?.key;latest.video={key:u.id,attemptId:u.attempt,mime:u.mime.split(';')[0],bytes:u.size,duration:b.duration,background:u.background,recordedAt:new Date(u.createdAt).toISOString(),turnId:u.turn};this.store.save(i);if(previous&&previous!==u.id)await this.objects.delete(previous);await unlink(u.file);this.uploads.delete(u.id);return i;}finally{this.running.delete(u.id);}}
-  async cancel(actor,id,key){const u=this.own(actor,id,key);requireThat(!this.running.has(key),409,'업로드가 진행 중입니다.');await unlink(u.file).catch(e=>{if(e.code!=='ENOENT')throw e;});this.uploads.delete(key);}
-  async discard(actor,id,attempt){const i=this.store.own(actor,id),t=i.turns.find(t=>t.video?.attemptId===attempt);if(t?.video?.key&&!t.answer){await this.objects.delete(t.video.key);const fresh=this.store.own(actor,id),turn=fresh.turns.find(x=>x.id===t.id);if(turn.video?.attemptId===attempt){delete turn.video;this.store.save(fresh);}}for(const [key,u] of this.uploads)if(u.interview===id&&u.attempt===attempt&&!this.running.has(key))await this.cancel(actor,id,key);}
-  async remove(actor,id,turnId){const i=this.store.read(actor,id);requireThat(actor.id===i.owner||actor.role==='admin',403,'본인 또는 관리자만 영상을 삭제할 수 있습니다.');const t=i.turns.find(t=>t.id===turnId);requireThat(t?.video,404,'영상이 없습니다.');await this.objects.delete(t.video.key);const latest=this.store.get(id),turn=latest.turns.find(t=>t.id===turnId);if(turn.video?.key===t.video.key)turn.video={deleted:true,deletedAt:new Date().toISOString()};return this.store.save(latest);}
+import { requireThat } from './domain.mjs';
+import { currentTurn, pendingVoice } from './practice.mjs';
+import { prepareVideo } from './video-processing.mjs';
+
+const MiB = 1024 * 1024;
+const hour = 3600_000;
+const removeFile = file => unlink(file).catch(e => { if (e.code !== 'ENOENT') throw e; });
+const active = (t, attempt) => attempt && t?.voice?.id === attempt && pendingVoice(t) && !t.answer;
+
+export class VideoUploads {
+  constructor(store, objects, temp, ffmpeg) {
+    this.store = store;
+    this.objects = objects;
+    this.temp = path.resolve(temp);
+    this.ffmpeg = ffmpeg;
+    this.uploads = new Map();
+  }
+
+  async cleanStaging() {
+    await mkdir(this.temp, { recursive: true, mode: 0o700 });
+    const stale = Date.now() - hour;
+    for (const [key, u] of this.uploads) {
+      if (u.at < stale && !u.saving && !u.writing) {
+        this.uploads.delete(key);
+        await this.cleanup(u);
+      }
+    }
+    for (const name of await readdir(this.temp)) {
+      if (!/^[a-f0-9-]{36}(?:\.mux)?$/.test(name) || this.uploads.has(name.slice(0, 36))) continue;
+      const file = path.join(this.temp, name);
+      requireThat(path.dirname(file) === this.temp, 500, '임시 경로 오류');
+      const info = await stat(file).catch(e => { if (e.code !== 'ENOENT') throw e; });
+      if (info && info.mtimeMs < stale) await removeFile(file);
+    }
+  }
+
+  async cleanup(u) {
+    requireThat(path.dirname(u.file) === this.temp, 500, '임시 경로 오류');
+    await Promise.all([removeFile(u.file), removeFile(u.file + '.mux')]);
+  }
+
+  async begin(actor, id, b) {
+    const mime = typeof b.mime === 'string' && b.mime.split(';')[0];
+    requireThat(['video/webm', 'video/mp4'].includes(mime), 400, '지원하지 않는 영상 형식입니다.');
+    requireThat(['original', 'blur', 'office', 'warm', 'blue'].includes(b.background), 400, '배경을 확인하세요.');
+    this.store.own(actor, id);
+    this.cleaning ??= this.cleanStaging().finally(() => { this.cleaning = null; });
+    await this.cleaning;
+    // Read again after I/O. Check and reserve synchronously so double clicks
+    // cannot create two temporary files for one recording attempt.
+    const i = this.store.own(actor, id), t = currentTurn(i, b.turnId);
+    requireThat(i.settings.practice?.video && active(t, b.attemptId) && !t.voice.processing &&
+      t.video?.attemptId !== b.attemptId, 409, '현재 녹화 시도를 확인하세요.');
+    const existing = [...this.uploads.values()].find(u => u.interview === id && u.attempt === b.attemptId);
+    if (existing) {
+      requireThat(existing.mime === mime && existing.background === b.background, 409, '녹화 설정이 변경되었습니다.');
+      return { uploadId: existing.id };
+    }
+    requireThat([...this.uploads.values()].filter(u => u.owner === actor.id).length < 2 &&
+      this.uploads.size < 10, 429, '미완료 영상 업로드를 마치거나 취소한 뒤 다시 시작하세요.');
+    const key = randomUUID();
+    this.uploads.set(key, {
+      id: key, owner: actor.id, interview: id, turn: b.turnId, attempt: b.attemptId,
+      mime, background: b.background, parts: [], size: 0, file: path.join(this.temp, key),
+      at: Date.now(), createdAt: Date.now()
+    });
+    return { uploadId: key };
+  }
+
+  own(actor, id, key) {
+    this.store.own(actor, id);
+    const u = this.uploads.get(key);
+    requireThat(u && u.interview === id && u.owner === actor.id, 404, '업로드를 찾을 수 없습니다.');
+    return u;
+  }
+
+  async chunk(actor, id, key, seq, bytes) {
+    const u = this.own(actor, id, key);
+    const t = this.store.own(actor, id).turns.find(t => t.id === u.turn);
+    requireThat(active(t, u.attempt), 409, '폐기된 녹화입니다.');
+    requireThat(!u.saving && !u.writing && !u.cancelled, 409, '영상 저장 중입니다.');
+    requireThat(Number.isInteger(seq) && seq >= 0 && seq < 3600, 400, '영상 조각 번호를 확인하세요.');
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    if (u.parts[seq]) {
+      requireThat(u.parts[seq] === hash, 409, '영상 조각이 변경되었습니다.');
+      return { accepted: seq };
+    }
+    requireThat(!u.sealed && seq === u.parts.length && bytes.length > 0 &&
+      bytes.length <= 4 * MiB && u.size + bytes.length <= 200 * MiB, 400, '영상 조각 순서·크기를 확인하세요.');
+    u.writing = appendFile(u.file, bytes, { mode: 0o600 });
+    try {
+      await u.writing;
+      u.parts.push(hash);
+      u.size += bytes.length;
+      u.at = Date.now();
+      return { accepted: seq };
+    } catch (error) {
+      // A partial filesystem write must not be appended twice on retry.
+      await truncate(u.file, u.size).catch(() => { u.sealed = true; });
+      throw error;
+    } finally {
+      u.writing = null;
+    }
+  }
+
+  async finish(actor, id, b) {
+    requireThat(typeof b.uploadId === 'string' && b.uploadId, 400, '영상 업로드 번호를 확인하세요.');
+    const i = this.store.own(actor, id);
+    if (i.turns.some(t => t.video?.key === b.uploadId)) return i;
+    const u = this.own(actor, id, b.uploadId);
+    requireThat(!u.writing && !u.cancelled, 409, '영상 저장 중입니다.');
+    requireThat(u.parts.length === b.parts && u.size > 0 && Number.isFinite(b.duration) &&
+      b.duration > 0 && b.duration <= 610, 400, '영상 전송 상태를 확인하세요.');
+    const t = i.turns.find(x => x.id === u.turn);
+    requireThat(active(t, u.attempt), 409, '폐기된 녹화입니다.');
+    if (u.saving) return u.saving;
+    u.sealed = true;
+    u.at = Date.now();
+    u.saving = this.save(actor, id, u, t, b.duration);
+    try { return await u.saving; } finally { u.saving = null; }
+  }
+
+  async save(actor, id, u, turn, duration) {
+    const limit = Math.min(610, (turn.clock.deadline - turn.voice.startedAt) / 1000);
+    const media = this.ffmpeg
+      ? await prepareVideo(u.file, u.mime, limit, this.ffmpeg)
+      : { file: u.file, bytes: u.size, duration };
+    try {
+      requireThat(!u.cancelled, 409, '폐기된 녹화입니다.');
+      requireThat((await stat(u.file)).size === u.size, 409, '영상이 완전히 전송되지 않았습니다.');
+      await this.objects.put(u.id, media.file);
+      let i, previous;
+      try {
+        i = this.store.own(actor, id);
+        const latest = i.turns.find(t => t.id === u.turn);
+        requireThat(!u.cancelled && active(latest, u.attempt), 409, '폐기된 녹화입니다.');
+        previous = latest.video?.key;
+        latest.video = {
+          key: u.id, attemptId: u.attempt, mime: u.mime, bytes: media.bytes, duration: media.duration,
+          background: u.background, recordedAt: new Date(u.createdAt).toISOString(), turnId: u.turn
+        };
+        this.store.save(i);
+      } catch (error) {
+        await this.objects.delete(u.id);
+        throw error;
+      }
+      this.uploads.delete(u.id);
+      await removeFile(u.file);
+      if (previous && previous !== u.id) await this.objects.delete(previous);
+      return i;
+    } finally {
+      if (this.ffmpeg) await removeFile(u.file + '.mux');
+    }
+  }
+
+  async cancel(actor, id, key) {
+    const u = this.own(actor, id, key);
+    u.cancelled = true;
+    await Promise.allSettled([u.writing, u.saving]);
+    await this.cleanup(u);
+    this.uploads.delete(key);
+  }
+
+  async discard(actor, id, attempt) {
+    this.store.own(actor, id);
+    for (const [key, u] of this.uploads) {
+      if (u.interview === id && u.attempt === attempt) await this.cancel(actor, id, key);
+    }
+    const i = this.store.own(actor, id), t = i.turns.find(t => t.video?.attemptId === attempt);
+    if (t?.video?.key && !t.answer) {
+      await this.objects.delete(t.video.key);
+      const fresh = this.store.own(actor, id), turn = fresh.turns.find(x => x.id === t.id);
+      if (turn.video?.attemptId === attempt) {
+        delete turn.video;
+        this.store.save(fresh);
+      }
+    }
+  }
+
+  async remove(actor, id, turnId) {
+    const i = this.store.read(actor, id);
+    requireThat(actor.id === i.owner || actor.role === 'admin', 403, '본인 또는 관리자만 영상을 삭제할 수 있습니다.');
+    const t = i.turns.find(t => t.id === turnId);
+    if (t?.video?.deleted) return i;
+    requireThat(t?.video?.key, 404, '영상이 없습니다.');
+    await this.objects.delete(t.video.key);
+    const latest = this.store.get(id), turn = latest.turns.find(t => t.id === turnId);
+    if (turn.video?.key === t.video.key) turn.video = { deleted: true, deletedAt: new Date().toISOString() };
+    return this.store.save(latest);
+  }
 }

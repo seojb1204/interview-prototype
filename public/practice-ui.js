@@ -36,7 +36,38 @@ export class PracticeUI {
       const recorder=new MediaRecorder(stream,mime?{mimeType:mime}:{}),generation=++this.generation;
       this.stream=stream;this.recorder=recorder;this.pending={interview:i.id,turn:t.id,attempt:turn.voice.id,chunks:[],sent:0,mime:recorder.mimeType,queue:Promise.resolve(),generation};const p=this.pending;
       recorder.ondataavailable=e=>{if(e.data.size&&this.pending===p){p.chunks.push(e.data);p.queue=p.queue.then(()=>this.upload(p)).catch(err=>{p.error=err;});}};
-      recorder.onstop=async()=>{this.endMeter();if(!i.settings.practice.video)stream.getTracks().forEach(t=>t.stop());this.recording=false;sessionStorage.removeItem('practice-recording');if(this.pending!==p)return;this.buttons();if(p.discard){await this.video.stop(true);await this.discard();if(p.redo)await this.start().catch(e=>this.message(e.message));return;}try{if(i.settings.practice.video)await this.video.stop();if(p.captureError){this.message('장치 또는 배경 처리가 중단되었습니다. 수집된 녹음을 다시 시도하거나 버리고 재녹음하세요.');return;}await this.finish();}catch(e){this.message(e.message+' 녹음은 유지됩니다. 다시 시도하세요.');}finally{await this.video.close();}};
+      recorder.onstop = async () => {
+        this.endMeter();
+        this.video.end();
+        stream.getTracks().forEach(track => track.stop());
+        this.recording = false;
+        sessionStorage.removeItem('practice-recording');
+        if (this.pending !== p) return;
+        // The asynchronous video flush is part of the same submission. Never
+        // show retry/redo while it can still race with the original request.
+        this.processing = true;
+        this.buttons();
+        this.message(p.discard ? '녹음을 정리하고 있습니다.' : '녹음과 영상을 저장하고 있습니다.');
+        try {
+          if (i.settings.practice.video) await this.video.stop(p.discard);
+          await this.video.close();
+          this.processing = false;
+          if (p.discard) {
+            await this.discard();
+            if (p.redo) await this.start();
+          } else if (p.captureError) {
+            this.message('장치 또는 배경 처리가 중단되었습니다. 수집된 구간을 제출하려면 다시 시도를 누르세요.');
+          } else {
+            await this.finish();
+          }
+        } catch (e) {
+          this.message(e.message + (this.pending === p ? ' 이 화면에서 다시 시도하세요.' : ''));
+          await this.video.close();
+        } finally {
+          if (this.pending === p) this.processing = false;
+          this.buttons();
+        }
+      };
       recorder.onerror=()=>{p.discard=true;this.message('녹음 장치 오류입니다. 다시 녹음하거나 텍스트로 답변하세요.');if(recorder.state!=='inactive')recorder.stop();};
       for(const track of stream.getAudioTracks())track.onended=()=>{if(recorder.state==='recording'){p.captureError=true;this.message('마이크 연결이 끊겼습니다. 수집된 녹음을 확인합니다.');this.stop();}};
       recorder.start(250);this.recording=true;this.started=performance.now();this.meter(stream);sessionStorage.setItem('practice-recording',i.id);this.buttons();this.message('녹음 중 · 종료하면 자동 제출됩니다.');

@@ -1,5 +1,6 @@
 import http from 'node:http';
-import { readFile, mkdir } from 'node:fs/promises';
+import { readFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
@@ -33,11 +34,17 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
   if(filename!==':memory:')await mkdir(path.dirname(filename),{recursive:true});
   const store=new Store(filename);provider ||=createProvider(env,demo);const jobs=new Jobs(store,provider), oauth=new Map(), voiceJobs=new Map();
   const voice=new VoiceSessions(store,provider,env.FFMPEG_PATH);
+  const mediaEnabled=env.MEDIA_ENABLED==='true';
+  const sandbox = mediaEnabled && dev && filename === ':memory:'
+    ? await mkdtemp(path.join(tmpdir(), 'myinterview-media-')) : null;
+  const objects = mediaEnabled ? (dev
+    ? new LocalObjects(path.join(sandbox || path.join(ROOT, 'data'), 'private-video'))
+    : new S3Objects(env)) : null;
+  const staging = sandbox ? path.join(sandbox, 'staging')
+    : env.VIDEO_STAGING_PATH || path.join(path.dirname(filename), 'video-staging');
+  const videos = objects ? new VideoUploads(store, objects, staging, env.FFMPEG_PATH) : null;
   const releaseUnusedAudio = setInterval(() => voice.sweep(), 60_000);
   releaseUnusedAudio.unref();
-  const mediaEnabled=env.MEDIA_ENABLED==='true';
-  const objects=mediaEnabled?(dev?new LocalObjects(path.join(ROOT,'data/private-video')):new S3Objects(env)):null;
-  const videos=objects?new VideoUploads(store,objects,path.resolve(env.VIDEO_STAGING_PATH||(filename===':memory:'?path.join(ROOT,'data/video-staging'):path.join(path.dirname(filename),'video-staging')))):null;
   store.professorScope=env.PROFESSOR_SCOPE==='all-new'?'all-new':'assigned';
   const secure=urlOrigin.protocol==='https:'?'; Secure':'';
   if(dev)for(const [id,name,role] of [['student-a','김하늘','student'],['student-b','이서윤','student'],['professor','박교수','professor'],['admin','관리자','admin']])store.addUser('dev-'+id,id+'@example.test',name,role);
@@ -175,7 +182,17 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       throw new Fault(404,'경로를 찾을 수 없습니다.');
     } catch(e) {if(!res.headersSent)send(res,e instanceof Fault?e.status:500,{error:e instanceof Fault?e.message:'서버 처리에 실패했습니다. 저장된 기록을 확인한 뒤 다시 시도하세요.'});else res.end();}
   });
-  return {server,store,jobs,origin,close:async()=>{clearInterval(releaseUnusedAudio);await new Promise(resolve=>server.close(resolve));voice.buffers.clear();store.db.close();}};
+  return {server,store,jobs,origin,close:async()=>{
+    clearInterval(releaseUnusedAudio);
+    await new Promise(resolve => server.close(resolve));
+    voice.buffers.clear();
+    store.db.close();
+    if (sandbox) {
+      requireThat(path.dirname(path.resolve(sandbox)) === path.resolve(tmpdir()) &&
+        path.basename(sandbox).startsWith('myinterview-media-'), 500, '임시 경로 오류');
+      await rm(sandbox, { recursive: true, force: true, maxRetries: 3 });
+    }
+  }};
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const app=await createApp({dev:process.argv.includes('--dev'),demo:process.argv.includes('--demo')});
