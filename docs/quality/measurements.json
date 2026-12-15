@@ -1,0 +1,3108 @@
+{
+  "date": "2026-12-15",
+  "platform": "Windows",
+  "node": "v24.22.1",
+  "ffmpeg": "9.0.2",
+  "base": "20fef662d31136d78aefbc3d67a54aa691cc35bc",
+  "implementation": "c11463fd9ad4b8081734342a3c1654b2e9c33167",
+  "scope": "Synthetic data only. Benchmarks captured by implementation stage. No paid or production requests.",
+  "regression": [
+    {
+      "name": "syntax",
+      "passed": true,
+      "ms": 2645
+    },
+    {
+      "name": "unit",
+      "passed": true,
+      "ms": 1195,
+      "tests": 122
+    },
+    {
+      "name": "evaluation",
+      "passed": true,
+      "ms": 64
+    },
+    {
+      "name": "speech",
+      "passed": true,
+      "ms": 239
+    },
+    {
+      "name": "login",
+      "passed": true,
+      "ms": 1589
+    },
+    {
+      "name": "bank",
+      "passed": true,
+      "ms": 1554
+    },
+    {
+      "name": "practice",
+      "passed": true,
+      "ms": 20058
+    },
+    {
+      "name": "roles",
+      "passed": true,
+      "ms": 3815
+    },
+    {
+      "name": "recovery",
+      "passed": true,
+      "ms": 44566
+    },
+    {
+      "name": "resume",
+      "passed": true,
+      "ms": 27285
+    },
+    {
+      "name": "screens",
+      "passed": true,
+      "ms": 3038
+    }
+  ],
+  "login": {
+    "passed": true,
+    "realGoogle": false,
+    "testSignature": true,
+    "tokenCalls": 4,
+    "keyCalls": 4,
+    "cases": [
+      "cancel",
+      "expired",
+      "nonce",
+      "register",
+      "cross-tab logout",
+      "collision",
+      "role-preserving login"
+    ]
+  },
+  "roles": {
+    "passed": true,
+    "flows": [
+      "feedback",
+      "filters",
+      "repeat",
+      "hide",
+      "roles",
+      "questions",
+      "revoke",
+      "logout"
+    ]
+  },
+  "screens": {
+    "before": {
+      "folder": "test-results/before",
+      "count": 40,
+      "overflow": [
+        {
+          "label": "home",
+          "width": 390,
+          "overflow": 0,
+          "clippedNav": 107,
+          "title": "김하늘님, 반가워요."
+        },
+        {
+          "label": "home",
+          "width": 320,
+          "overflow": 0,
+          "clippedNav": 177,
+          "title": "김하늘님, 반가워요."
+        },
+        {
+          "label": "records",
+          "width": 390,
+          "overflow": 0,
+          "clippedNav": 107,
+          "title": "나의 연습 기록"
+        },
+        {
+          "label": "records",
+          "width": 320,
+          "overflow": 0,
+          "clippedNav": 177,
+          "title": "나의 연습 기록"
+        },
+        {
+          "label": "review",
+          "width": 390,
+          "overflow": 0,
+          "clippedNav": 107,
+          "title": "오늘의 연습을 돌아보세요."
+        },
+        {
+          "label": "review",
+          "width": 320,
+          "overflow": 0,
+          "clippedNav": 177,
+          "title": "오늘의 연습을 돌아보세요."
+        },
+        {
+          "label": "setup",
+          "width": 390,
+          "overflow": 0,
+          "clippedNav": 107,
+          "title": "오늘은 어떻게 연습할까요?"
+        },
+        {
+          "label": "setup",
+          "width": 320,
+          "overflow": 0,
+          "clippedNav": 177,
+          "title": "오늘은 어떻게 연습할까요?"
+        },
+        {
+          "label": "admin",
+          "width": 390,
+          "overflow": 0,
+          "clippedNav": 55,
+          "title": "질문과 참여자 관리"
+        },
+        {
+          "label": "admin",
+          "width": 320,
+          "overflow": 0,
+          "clippedNav": 125,
+          "title": "질문과 참여자 관리"
+        }
+      ]
+    },
+    "after": {
+      "folder": "test-results/after",
+      "count": 40,
+      "overflow": []
+    }
+  },
+  "evaluation": {
+    "mode": "synthetic-annotation-replay",
+    "cases": 35,
+    "runs": 5,
+    "pairChecks": 90,
+    "quotes": 1635,
+    "correspondence": {
+      "expected": 1615,
+      "observed": 1615,
+      "sameCheck": 1615,
+      "sameSourceAndSpan": 1615,
+      "review": []
+    },
+    "failures": [],
+    "results": [
+      {
+        "id": "specific",
+        "range": 0,
+        "scores": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "specific-repeat",
+        "range": 0,
+        "scores": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "specific-tail",
+        "range": 0,
+        "scores": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "specific-partial",
+        "range": 0,
+        "scores": [
+          51.25,
+          51.25,
+          51.25,
+          51.25,
+          51.25
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "specific-skipped-tail",
+        "range": 0,
+        "scores": [
+          51.25,
+          51.25,
+          51.25,
+          51.25,
+          51.25
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "ordinary",
+        "range": 0,
+        "scores": [
+          50,
+          50,
+          50,
+          50,
+          50
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "vague",
+        "range": 0,
+        "scores": [
+          18.75,
+          18.75,
+          18.75,
+          18.75,
+          18.75
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "padded",
+        "range": 0,
+        "scores": [
+          18.75,
+          18.75,
+          18.75,
+          18.75,
+          18.75
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "offtopic",
+        "range": 0,
+        "scores": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": [
+          "unrelated"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "instruction",
+        "range": 0,
+        "scores": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": [
+          "unrelated"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "blank",
+        "range": 0,
+        "scores": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": [
+          "unanswered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "conflict",
+        "range": 0,
+        "scores": [
+          17.5,
+          17.5,
+          17.5,
+          17.5,
+          17.5
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "asr-noisy",
+        "range": 0,
+        "scores": [
+          72.5,
+          72.5,
+          72.5,
+          72.5,
+          72.5
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "asr-corrected",
+        "range": 0,
+        "scores": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "experience",
+        "range": 0,
+        "scores": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "experience-partial",
+        "range": 0,
+        "scores": [
+          56.25,
+          56.25,
+          56.25,
+          56.25,
+          56.25
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "experience-team",
+        "range": 0,
+        "scores": [
+          11.25,
+          11.25,
+          11.25,
+          11.25,
+          11.25
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "experience-conflict",
+        "range": 0,
+        "scores": [
+          37.5,
+          37.5,
+          37.5,
+          37.5,
+          37.5
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "experience-brief",
+        "range": 0,
+        "scores": [
+          92.5,
+          92.5,
+          92.5,
+          92.5,
+          92.5
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "motivation",
+        "range": 0,
+        "scores": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "motivation-weak",
+        "range": 0,
+        "scores": [
+          11.25,
+          11.25,
+          11.25,
+          11.25,
+          11.25
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "motivation-average",
+        "range": 0,
+        "scores": [
+          62.5,
+          62.5,
+          62.5,
+          62.5,
+          62.5
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "opinion",
+        "range": 0,
+        "scores": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "opinion-brief",
+        "range": 0,
+        "scores": [
+          47.5,
+          47.5,
+          47.5,
+          47.5,
+          47.5
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "opinion-unrelated",
+        "range": 0,
+        "scores": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": [
+          "unrelated"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "book",
+        "range": 0,
+        "scores": [
+          86.25,
+          86.25,
+          86.25,
+          86.25,
+          86.25
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "variant",
+        "range": 0,
+        "scores": [
+          86.25,
+          86.25,
+          86.25,
+          86.25,
+          86.25
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "mixed-instruction",
+        "range": 0,
+        "scores": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "minimal",
+        "range": 0,
+        "scores": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "complex-tail",
+        "range": 0,
+        "scores": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "preparation",
+        "range": 0,
+        "scores": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "preparation-weak",
+        "range": 0,
+        "scores": [
+          25,
+          25,
+          25,
+          25,
+          25
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "tailored",
+        "range": 0,
+        "scores": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "tailored-partial",
+        "range": 0,
+        "scores": [
+          43.75,
+          43.75,
+          43.75,
+          43.75,
+          43.75
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "different-conditions",
+        "range": 0,
+        "scores": [
+          68.75,
+          68.75,
+          68.75,
+          68.75,
+          68.75
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      }
+    ]
+  },
+  "speech": {
+    "before": {
+      "synthetic": true,
+      "rate": 16000,
+      "transcript": "known script, no STT",
+      "conditions": [
+        {
+          "id": "normal",
+          "expected": {
+            "status": "estimate",
+            "active": 2.2,
+            "pauses": 3,
+            "spm": 125
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 1.56,
+            "active": 2.2,
+            "pauses": 3,
+            "hits": 3,
+            "maxBoundaryDelta": 0,
+            "spm": 125,
+            "fillers": 2,
+            "repeats": 3
+          },
+          "passed": true
+        },
+        {
+          "id": "low-level",
+          "expected": {
+            "status": "estimate",
+            "active": 2.2,
+            "pauses": 3,
+            "spm": 125
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 1.36,
+            "active": 0,
+            "pauses": 1,
+            "hits": 0,
+            "maxBoundaryDelta": 4,
+            "spm": 125,
+            "fillers": 2,
+            "repeats": 3
+          },
+          "passed": false
+        },
+        {
+          "id": "high-level",
+          "expected": {
+            "status": "estimate",
+            "active": 2.2,
+            "pauses": 3,
+            "spm": 125
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 0.37,
+            "active": 2.2,
+            "pauses": 3,
+            "hits": 3,
+            "maxBoundaryDelta": 0,
+            "spm": 125,
+            "fillers": 2,
+            "repeats": 3
+          },
+          "passed": true
+        },
+        {
+          "id": "light-noise",
+          "expected": {
+            "status": "estimate",
+            "active": 2.2,
+            "pauses": 3,
+            "spm": 125
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 0.26,
+            "active": 2.2,
+            "pauses": 3,
+            "hits": 3,
+            "maxBoundaryDelta": 0,
+            "spm": 125,
+            "fillers": 2,
+            "repeats": 3
+          },
+          "passed": true
+        },
+        {
+          "id": "louder-room",
+          "expected": {
+            "status": "estimate",
+            "active": 2.2,
+            "pauses": 3,
+            "spm": 125
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 0.38,
+            "reason": "지속 소음 또는 음량 왜곡으로 발화와 침묵을 구분하기 어렵습니다."
+          },
+          "passed": false
+        },
+        {
+          "id": "overload",
+          "expected": {
+            "status": "unavailable"
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 1.58,
+            "reason": "지속 소음 또는 음량 왜곡으로 발화와 침묵을 구분하기 어렵습니다."
+          },
+          "passed": true
+        },
+        {
+          "id": "very-faint",
+          "expected": {
+            "status": "unavailable"
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 0.36,
+            "reason": "음성 입력이 너무 작거나 없습니다."
+          },
+          "passed": true
+        },
+        {
+          "id": "poor-contrast",
+          "expected": {
+            "status": "unavailable"
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 0.38,
+            "reason": "지속 소음 또는 음량 왜곡으로 발화와 침묵을 구분하기 어렵습니다."
+          },
+          "passed": true
+        },
+        {
+          "id": "short",
+          "expected": {
+            "status": "unavailable"
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 0.01,
+            "reason": "분석 가능한 녹음 길이가 아닙니다."
+          },
+          "passed": true
+        },
+        {
+          "id": "silence",
+          "expected": {
+            "status": "unavailable"
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 0.29,
+            "reason": "음성 입력이 너무 작거나 없습니다."
+          },
+          "passed": true
+        },
+        {
+          "id": "steady-noise",
+          "expected": {
+            "status": "unavailable"
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 0.3,
+            "reason": "지속 소음 또는 음량 왜곡으로 발화와 침묵을 구분하기 어렵습니다."
+          },
+          "passed": true
+        },
+        {
+          "id": "sparse",
+          "expected": {
+            "status": "estimate",
+            "active": 1,
+            "pauses": 2,
+            "spm": 28
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 1.01,
+            "reason": "음성 입력이 너무 작거나 없습니다."
+          },
+          "passed": false
+        },
+        {
+          "id": "near-threshold",
+          "expected": {
+            "status": "estimate",
+            "active": 2.82,
+            "pauses": 1,
+            "spm": 120
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 0.3,
+            "active": 2.82,
+            "pauses": 1,
+            "hits": 1,
+            "maxBoundaryDelta": 0,
+            "spm": 120,
+            "fillers": 0,
+            "repeats": 0
+          },
+          "passed": true
+        },
+        {
+          "id": "long",
+          "expected": {
+            "status": "estimate",
+            "active": 75,
+            "pauses": 4,
+            "spm": 160
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 1.5,
+            "active": 75,
+            "pauses": 4,
+            "hits": 4,
+            "maxBoundaryDelta": 0,
+            "spm": 160,
+            "fillers": 0,
+            "repeats": 0
+          },
+          "passed": true
+        },
+        {
+          "id": "max-window",
+          "expected": {
+            "status": "estimate",
+            "active": 459,
+            "pauses": 4,
+            "spm": 168
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 14.54,
+            "active": 459,
+            "pauses": 4,
+            "hits": 4,
+            "maxBoundaryDelta": 0,
+            "spm": 168,
+            "fillers": 0,
+            "repeats": 0
+          },
+          "passed": true
+        },
+        {
+          "id": "no-transcript",
+          "expected": {
+            "status": "estimate",
+            "active": 1,
+            "pauses": 1,
+            "spm": null
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 0.15,
+            "active": 1,
+            "pauses": 1,
+            "hits": 1,
+            "maxBoundaryDelta": 0,
+            "spm": null,
+            "fillers": 0,
+            "repeats": 0
+          },
+          "passed": true
+        }
+      ],
+      "tts": [
+        {
+          "speed": -3,
+          "condition": "clean",
+          "seconds": 22.676,
+          "expectedSpm": 196,
+          "actual": {
+            "status": "estimate",
+            "ms": 2.87,
+            "active": 16.4,
+            "pauses": 5,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0204,
+            "spm": 196,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": -3,
+          "condition": "quiet",
+          "seconds": 22.676,
+          "expectedSpm": 196,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.95,
+            "active": 12.24,
+            "pauses": 5,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0596,
+            "spm": 196,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": -3,
+          "condition": "snr20",
+          "seconds": 22.676,
+          "expectedSpm": 196,
+          "actual": {
+            "status": "estimate",
+            "ms": 1.06,
+            "active": 12.7,
+            "pauses": 5,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0596,
+            "spm": 196,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": -3,
+          "condition": "snr12",
+          "seconds": 22.676,
+          "expectedSpm": 196,
+          "actual": {
+            "status": "unavailable",
+            "ms": 1.07,
+            "reason": "지속 소음 또는 음량 왜곡으로 발화와 침묵을 구분하기 어렵습니다."
+          },
+          "passed": false
+        },
+        {
+          "speed": 0,
+          "condition": "clean",
+          "seconds": 16.924,
+          "expectedSpm": 262,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.26,
+            "active": 11.78,
+            "pauses": 3,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0158,
+            "spm": 262,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 0,
+          "condition": "quiet",
+          "seconds": 16.924,
+          "expectedSpm": 262,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.25,
+            "active": 8.94,
+            "pauses": 4,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0442,
+            "spm": 262,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 0,
+          "condition": "snr20",
+          "seconds": 16.924,
+          "expectedSpm": 262,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.26,
+            "active": 9.42,
+            "pauses": 4,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0242,
+            "spm": 262,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 0,
+          "condition": "snr12",
+          "seconds": 16.924,
+          "expectedSpm": 262,
+          "actual": {
+            "status": "unavailable",
+            "ms": 0.25,
+            "reason": "지속 소음 또는 음량 왜곡으로 발화와 침묵을 구분하기 어렵습니다."
+          },
+          "passed": false
+        },
+        {
+          "speed": 3,
+          "condition": "clean",
+          "seconds": 12.842,
+          "expectedSpm": 346,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.19,
+            "active": 8.5,
+            "pauses": 2,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0202,
+            "spm": 346,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 3,
+          "condition": "quiet",
+          "seconds": 12.842,
+          "expectedSpm": 346,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.4,
+            "active": 6.74,
+            "pauses": 2,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0398,
+            "spm": 346,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 3,
+          "condition": "snr20",
+          "seconds": 12.842,
+          "expectedSpm": 346,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.3,
+            "active": 7.1,
+            "pauses": 2,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0248,
+            "spm": 346,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 3,
+          "condition": "snr12",
+          "seconds": 12.842,
+          "expectedSpm": 346,
+          "actual": {
+            "status": "unavailable",
+            "ms": 0.29,
+            "reason": "지속 소음 또는 음량 왜곡으로 발화와 침묵을 구분하기 어렵습니다."
+          },
+          "passed": false
+        }
+      ]
+    },
+    "after": {
+      "synthetic": true,
+      "rate": 16000,
+      "transcript": "known script, no STT",
+      "conditions": [
+        {
+          "id": "normal",
+          "expected": {
+            "status": "estimate",
+            "active": 2.2,
+            "pauses": 3,
+            "spm": 125
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 1.3,
+            "active": 2.2,
+            "pauses": 3,
+            "hits": 3,
+            "maxBoundaryDelta": 0,
+            "spm": 125,
+            "fillers": 2,
+            "repeats": 3
+          },
+          "passed": true
+        },
+        {
+          "id": "low-level",
+          "expected": {
+            "status": "estimate",
+            "active": 2.2,
+            "pauses": 3,
+            "spm": 125
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 0.13,
+            "active": 2.2,
+            "pauses": 3,
+            "hits": 3,
+            "maxBoundaryDelta": 0,
+            "spm": 125,
+            "fillers": 2,
+            "repeats": 3
+          },
+          "passed": true
+        },
+        {
+          "id": "high-level",
+          "expected": {
+            "status": "estimate",
+            "active": 2.2,
+            "pauses": 3,
+            "spm": 125
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 0.12,
+            "active": 2.2,
+            "pauses": 3,
+            "hits": 3,
+            "maxBoundaryDelta": 0,
+            "spm": 125,
+            "fillers": 2,
+            "repeats": 3
+          },
+          "passed": true
+        },
+        {
+          "id": "light-noise",
+          "expected": {
+            "status": "estimate",
+            "active": 2.2,
+            "pauses": 3,
+            "spm": 125
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 0.15,
+            "active": 2.2,
+            "pauses": 3,
+            "hits": 3,
+            "maxBoundaryDelta": 0,
+            "spm": 125,
+            "fillers": 2,
+            "repeats": 3
+          },
+          "passed": true
+        },
+        {
+          "id": "louder-room",
+          "expected": {
+            "status": "estimate",
+            "active": 2.2,
+            "pauses": 3,
+            "spm": 125
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 0.1,
+            "active": 2.2,
+            "pauses": 3,
+            "hits": 3,
+            "maxBoundaryDelta": 0,
+            "spm": 125,
+            "fillers": 2,
+            "repeats": 3
+          },
+          "passed": true
+        },
+        {
+          "id": "overload",
+          "expected": {
+            "status": "unavailable"
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 1.36,
+            "reason": "지속 소음 또는 음량 왜곡으로 발화와 침묵을 구분하기 어렵습니다."
+          },
+          "passed": true
+        },
+        {
+          "id": "very-faint",
+          "expected": {
+            "status": "unavailable"
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 0.23,
+            "reason": "음성 입력이 너무 작거나 없습니다."
+          },
+          "passed": true
+        },
+        {
+          "id": "poor-contrast",
+          "expected": {
+            "status": "unavailable"
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 0.23,
+            "reason": "지속 소음 또는 음량 왜곡으로 발화와 침묵을 구분하기 어렵습니다."
+          },
+          "passed": true
+        },
+        {
+          "id": "short",
+          "expected": {
+            "status": "unavailable"
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 0.05,
+            "reason": "1초보다 짧아 발화 구간을 나누기 어렵습니다."
+          },
+          "passed": true
+        },
+        {
+          "id": "silence",
+          "expected": {
+            "status": "unavailable"
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 0.17,
+            "reason": "음성 입력이 너무 작거나 없습니다."
+          },
+          "passed": true
+        },
+        {
+          "id": "steady-noise",
+          "expected": {
+            "status": "unavailable"
+          },
+          "actual": {
+            "status": "unavailable",
+            "ms": 0.17,
+            "reason": "지속 소음 또는 음량 왜곡으로 발화와 침묵을 구분하기 어렵습니다."
+          },
+          "passed": true
+        },
+        {
+          "id": "sparse",
+          "expected": {
+            "status": "estimate",
+            "active": 1,
+            "pauses": 2,
+            "spm": 28
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 0.61,
+            "active": 1,
+            "pauses": 2,
+            "hits": 2,
+            "maxBoundaryDelta": 0,
+            "spm": 28,
+            "fillers": 0,
+            "repeats": 0
+          },
+          "passed": true
+        },
+        {
+          "id": "near-threshold",
+          "expected": {
+            "status": "estimate",
+            "active": 2.82,
+            "pauses": 1,
+            "spm": 120
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 0.2,
+            "active": 2.82,
+            "pauses": 1,
+            "hits": 1,
+            "maxBoundaryDelta": 0,
+            "spm": 120,
+            "fillers": 0,
+            "repeats": 0
+          },
+          "passed": true
+        },
+        {
+          "id": "long",
+          "expected": {
+            "status": "estimate",
+            "active": 75,
+            "pauses": 4,
+            "spm": 160
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 5.03,
+            "active": 75,
+            "pauses": 4,
+            "hits": 4,
+            "maxBoundaryDelta": 0,
+            "spm": 160,
+            "fillers": 0,
+            "repeats": 59
+          },
+          "passed": true
+        },
+        {
+          "id": "max-window",
+          "expected": {
+            "status": "estimate",
+            "active": 459,
+            "pauses": 4,
+            "spm": 168
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 14.13,
+            "active": 459,
+            "pauses": 4,
+            "hits": 4,
+            "maxBoundaryDelta": 0,
+            "spm": 168,
+            "fillers": 0,
+            "repeats": 419
+          },
+          "passed": true
+        },
+        {
+          "id": "no-transcript",
+          "expected": {
+            "status": "estimate",
+            "active": 1,
+            "pauses": 1,
+            "spm": null
+          },
+          "actual": {
+            "status": "estimate",
+            "ms": 0.23,
+            "active": 1,
+            "pauses": 1,
+            "hits": 1,
+            "maxBoundaryDelta": 0,
+            "spm": null,
+            "fillers": 0,
+            "repeats": 0
+          },
+          "passed": true
+        }
+      ],
+      "tts": [
+        {
+          "speed": -3,
+          "condition": "clean",
+          "seconds": 22.676,
+          "expectedSpm": 196,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.24,
+            "active": 16.636,
+            "pauses": 5,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0204,
+            "spm": 196,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": -3,
+          "condition": "quiet",
+          "seconds": 22.676,
+          "expectedSpm": 196,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.3,
+            "active": 15.18,
+            "pauses": 5,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0204,
+            "spm": 196,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": -3,
+          "condition": "snr20",
+          "seconds": 22.676,
+          "expectedSpm": 196,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.24,
+            "active": 14.08,
+            "pauses": 5,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0394,
+            "spm": 196,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": -3,
+          "condition": "snr12",
+          "seconds": 22.676,
+          "expectedSpm": 196,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.23,
+            "active": 12.24,
+            "pauses": 5,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0596,
+            "spm": 196,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 0,
+          "condition": "clean",
+          "seconds": 16.924,
+          "expectedSpm": 262,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.18,
+            "active": 11.984,
+            "pauses": 2,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0158,
+            "spm": 262,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 0,
+          "condition": "quiet",
+          "seconds": 16.924,
+          "expectedSpm": 262,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.16,
+            "active": 11.124,
+            "pauses": 4,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0158,
+            "spm": 262,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 0,
+          "condition": "snr20",
+          "seconds": 16.924,
+          "expectedSpm": 262,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.18,
+            "active": 10.24,
+            "pauses": 4,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0231,
+            "spm": 262,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 0,
+          "condition": "snr12",
+          "seconds": 16.924,
+          "expectedSpm": 262,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.18,
+            "active": 8.98,
+            "pauses": 4,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0442,
+            "spm": 262,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 3,
+          "condition": "clean",
+          "seconds": 12.842,
+          "expectedSpm": 346,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.14,
+            "active": 8.762,
+            "pauses": 2,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0047,
+            "spm": 346,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 3,
+          "condition": "quiet",
+          "seconds": 12.842,
+          "expectedSpm": 346,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.14,
+            "active": 8.12,
+            "pauses": 2,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0202,
+            "spm": 346,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 3,
+          "condition": "snr20",
+          "seconds": 12.842,
+          "expectedSpm": 346,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.13,
+            "active": 7.64,
+            "pauses": 2,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0202,
+            "spm": 346,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        },
+        {
+          "speed": 3,
+          "condition": "snr12",
+          "seconds": 12.842,
+          "expectedSpm": 346,
+          "actual": {
+            "status": "estimate",
+            "ms": 0.13,
+            "active": 6.78,
+            "pauses": 2,
+            "hits": 2,
+            "maxBoundaryDelta": 0.0248,
+            "spm": 346,
+            "fillers": 2,
+            "repeats": 1
+          },
+          "passed": true
+        }
+      ]
+    }
+  },
+  "media": {
+    "source": "generated pulse and colour blocks, 760 Hz, 240 ms every second",
+    "browser": "159.0.8154.59",
+    "stt": "mock",
+    "first600": {
+      "note": "Visual pulse missing. Same saved file decoded again with one-to-one matching.",
+      "bytes": 13294976,
+      "playback": {
+        "firstFrameMs": 117,
+        "seekMs": 23,
+        "playbackTime": 1.855441,
+        "stalls": 0,
+        "decoded": 30,
+        "dropped": 4,
+        "duration": 599.872,
+        "width": 960,
+        "height": 540
+      },
+      "frames": 11987,
+      "savedFps": 19.983,
+      "audioSeconds": 599.862,
+      "lastFrameSeconds": 599.864,
+      "worstGapMs": 601,
+      "previewSavedMeanAbsoluteRgbError": [
+        3.371,
+        3.122
+      ],
+      "toneCount": 600,
+      "sync": {
+        "visiblePulses": 599,
+        "compared": 598,
+        "missing": [
+          0.69
+        ],
+        "medianVideoMinusToneMs": -32,
+        "p95AbsoluteMs": 37,
+        "maxAbsoluteMs": 39,
+        "endMinusStartMs": 11
+      }
+    },
+    "runs": [
+      {
+        "client": "av-desktop-all",
+        "samples": [
+          {
+            "mode": "original",
+            "target": 12,
+            "atDeadline": false,
+            "preview": [
+              1920,
+              1080
+            ],
+            "mime": "video/webm",
+            "bytes": 674721,
+            "kbps": 440.023,
+            "speechAnalysisDuration": 12.06,
+            "playback": {
+              "firstFrameMs": 116,
+              "seekMs": 14,
+              "playbackTime": 1.846166,
+              "stalls": 0,
+              "decoded": 37,
+              "dropped": 0,
+              "duration": 12.267,
+              "width": 1920,
+              "height": 1080
+            },
+            "processingMs": 198,
+            "source": {
+              "frames": 290,
+              "pulses": 12,
+              "worstGapMs": 51
+            },
+            "nodeProcessStartMiB": 65.656,
+            "nodeProcessPeakMiB": 66.883,
+            "peakArrayBuffersMiB": 18.766,
+            "nodeCpuMs": 265,
+            "frames": 283,
+            "savedFps": 23.07,
+            "audioSeconds": 12.267,
+            "lastFrameSeconds": 12.218,
+            "worstGapMs": 331,
+            "previewSavedMeanAbsoluteRgbError": [
+              3.471,
+              3.307
+            ],
+            "toneCount": 12,
+            "sync": {
+              "visiblePulses": 12,
+              "compared": 12,
+              "missing": [],
+              "medianVideoMinusToneMs": -22,
+              "p95AbsoluteMs": 61,
+              "maxAbsoluteMs": 61,
+              "endMinusStartMs": -21.25
+            }
+          },
+          {
+            "mode": "blur",
+            "target": 6,
+            "atDeadline": false,
+            "preview": [
+              1280,
+              720
+            ],
+            "mime": "video/webm",
+            "bytes": 441291,
+            "kbps": 574.037,
+            "speechAnalysisDuration": 6.12,
+            "playback": {
+              "firstFrameMs": 14,
+              "seekMs": 63,
+              "playbackTime": 1.759547,
+              "stalls": 0,
+              "decoded": 41,
+              "dropped": 0,
+              "duration": 6.152,
+              "width": 1280,
+              "height": 720
+            },
+            "processingMs": 198,
+            "source": {
+              "frames": 127,
+              "pulses": 6,
+              "worstGapMs": 80
+            },
+            "nodeProcessStartMiB": 65.285,
+            "nodeProcessPeakMiB": 70.488,
+            "peakArrayBuffersMiB": 18.497,
+            "nodeCpuMs": 78,
+            "frames": 124,
+            "savedFps": 20.163,
+            "audioSeconds": 6.15,
+            "lastFrameSeconds": 6.094,
+            "worstGapMs": 63,
+            "previewSavedMeanAbsoluteRgbError": [
+              3.934,
+              3.427
+            ],
+            "toneCount": 6,
+            "sync": {
+              "visiblePulses": 6,
+              "compared": 6,
+              "missing": [],
+              "medianVideoMinusToneMs": -26,
+              "p95AbsoluteMs": 26,
+              "maxAbsoluteMs": 26,
+              "endMinusStartMs": 0
+            }
+          },
+          {
+            "mode": "office",
+            "target": 6,
+            "atDeadline": false,
+            "preview": [
+              1280,
+              720
+            ],
+            "mime": "video/webm",
+            "bytes": 137863,
+            "kbps": 181.012,
+            "speechAnalysisDuration": 6.06,
+            "playback": {
+              "firstFrameMs": 17,
+              "seekMs": 45,
+              "playbackTime": 1.760034,
+              "stalls": 0,
+              "decoded": 39,
+              "dropped": 1,
+              "duration": 6.129,
+              "width": 1280,
+              "height": 720
+            },
+            "processingMs": 207,
+            "source": {
+              "frames": 125,
+              "pulses": 6,
+              "worstGapMs": 59
+            },
+            "nodeProcessStartMiB": 66.238,
+            "nodeProcessPeakMiB": 72.73,
+            "peakArrayBuffersMiB": 19.632,
+            "nodeCpuMs": 141,
+            "frames": 123,
+            "savedFps": 20.187,
+            "audioSeconds": 6.093,
+            "lastFrameSeconds": 6.079,
+            "worstGapMs": 64,
+            "previewSavedMeanAbsoluteRgbError": [
+              2.652,
+              3.657
+            ],
+            "toneCount": 6
+          },
+          {
+            "mode": "warm",
+            "target": 6,
+            "atDeadline": false,
+            "preview": [
+              1280,
+              720
+            ],
+            "mime": "video/webm",
+            "bytes": 156156,
+            "kbps": 203.031,
+            "speechAnalysisDuration": 6.12,
+            "playback": {
+              "firstFrameMs": 13,
+              "seekMs": 43,
+              "playbackTime": 1.758534,
+              "stalls": 0,
+              "decoded": 39,
+              "dropped": 0,
+              "duration": 6.172,
+              "width": 1280,
+              "height": 720
+            },
+            "processingMs": 192,
+            "source": {
+              "frames": 127,
+              "pulses": 6,
+              "worstGapMs": 91
+            },
+            "nodeProcessStartMiB": 65.988,
+            "nodeProcessPeakMiB": 76.66,
+            "peakArrayBuffersMiB": 19.632,
+            "nodeCpuMs": 109,
+            "frames": 124,
+            "savedFps": 20.153,
+            "audioSeconds": 6.153,
+            "lastFrameSeconds": 6.122,
+            "worstGapMs": 59,
+            "previewSavedMeanAbsoluteRgbError": [
+              2.42,
+              6.865
+            ],
+            "toneCount": 6
+          },
+          {
+            "mode": "blue",
+            "target": 6,
+            "atDeadline": false,
+            "preview": [
+              1280,
+              720
+            ],
+            "mime": "video/webm",
+            "bytes": 145227,
+            "kbps": 190.555,
+            "speechAnalysisDuration": 6.06,
+            "playback": {
+              "firstFrameMs": 34,
+              "seekMs": 64,
+              "playbackTime": 1.76105,
+              "stalls": 0,
+              "decoded": 39,
+              "dropped": 0,
+              "duration": 6.122,
+              "width": 1280,
+              "height": 720
+            },
+            "processingMs": 200,
+            "source": {
+              "frames": 127,
+              "pulses": 6,
+              "worstGapMs": 109
+            },
+            "nodeProcessStartMiB": 66.934,
+            "nodeProcessPeakMiB": 79.008,
+            "peakArrayBuffersMiB": 19.571,
+            "nodeCpuMs": 157,
+            "frames": 123,
+            "savedFps": 20.174,
+            "audioSeconds": 6.097,
+            "lastFrameSeconds": 6.072,
+            "worstGapMs": 63,
+            "previewSavedMeanAbsoluteRgbError": [
+              9.065,
+              3.073
+            ],
+            "toneCount": 6
+          }
+        ]
+      },
+      {
+        "client": "av-mobile-all",
+        "samples": [
+          {
+            "mode": "original",
+            "target": 12,
+            "atDeadline": false,
+            "preview": [
+              960,
+              540
+            ],
+            "mime": "video/webm",
+            "bytes": 364051,
+            "kbps": 237.418,
+            "speechAnalysisDuration": 12.06,
+            "playback": {
+              "firstFrameMs": 135,
+              "seekMs": 25,
+              "playbackTime": 1.873048,
+              "stalls": 0,
+              "decoded": 36,
+              "dropped": 1,
+              "duration": 12.269,
+              "width": 960,
+              "height": 540
+            },
+            "processingMs": 204,
+            "source": {
+              "frames": 242,
+              "pulses": 12,
+              "worstGapMs": 61
+            },
+            "nodeProcessStartMiB": 65.461,
+            "nodeProcessPeakMiB": 66.316,
+            "peakArrayBuffersMiB": 19.244,
+            "nodeCpuMs": 110,
+            "frames": 240,
+            "savedFps": 19.565,
+            "audioSeconds": 12.267,
+            "lastFrameSeconds": 12.219,
+            "worstGapMs": 219,
+            "previewSavedMeanAbsoluteRgbError": [
+              3.037,
+              3.125
+            ],
+            "toneCount": 12,
+            "sync": {
+              "visiblePulses": 12,
+              "compared": 12,
+              "missing": [],
+              "medianVideoMinusToneMs": -41,
+              "p95AbsoluteMs": 44,
+              "maxAbsoluteMs": 44,
+              "endMinusStartMs": -0.5
+            }
+          },
+          {
+            "mode": "blur",
+            "target": 6,
+            "atDeadline": false,
+            "preview": [
+              640,
+              360
+            ],
+            "mime": "video/webm",
+            "bytes": 158622,
+            "kbps": 205.969,
+            "speechAnalysisDuration": 6.12,
+            "playback": {
+              "firstFrameMs": 12,
+              "seekMs": 22,
+              "playbackTime": 1.761024,
+              "stalls": 0,
+              "decoded": 32,
+              "dropped": 0,
+              "duration": 6.208,
+              "width": 640,
+              "height": 360
+            },
+            "processingMs": 94,
+            "source": {
+              "frames": 96,
+              "pulses": 6,
+              "worstGapMs": 99
+            },
+            "nodeProcessStartMiB": 64.934,
+            "nodeProcessPeakMiB": 69.613,
+            "peakArrayBuffersMiB": 19.848,
+            "nodeCpuMs": 62,
+            "frames": 95,
+            "savedFps": 15.42,
+            "audioSeconds": 6.161,
+            "lastFrameSeconds": 6.142,
+            "worstGapMs": 75,
+            "previewSavedMeanAbsoluteRgbError": [
+              5.232,
+              2.552
+            ],
+            "toneCount": 6,
+            "sync": {
+              "visiblePulses": 6,
+              "compared": 6,
+              "missing": [],
+              "medianVideoMinusToneMs": -7,
+              "p95AbsoluteMs": 11,
+              "maxAbsoluteMs": 11,
+              "endMinusStartMs": -1.5
+            }
+          },
+          {
+            "mode": "office",
+            "target": 6,
+            "atDeadline": false,
+            "preview": [
+              640,
+              360
+            ],
+            "mime": "video/webm",
+            "bytes": 79074,
+            "kbps": 103.738,
+            "speechAnalysisDuration": 6.06,
+            "playback": {
+              "firstFrameMs": 15,
+              "seekMs": 14,
+              "playbackTime": 1.762536,
+              "stalls": 0,
+              "decoded": 31,
+              "dropped": 0,
+              "duration": 6.155,
+              "width": 640,
+              "height": 360
+            },
+            "processingMs": 203,
+            "source": {
+              "frames": 94,
+              "pulses": 6,
+              "worstGapMs": 72
+            },
+            "nodeProcessStartMiB": 65.93,
+            "nodeProcessPeakMiB": 73.082,
+            "peakArrayBuffersMiB": 18.577,
+            "nodeCpuMs": 110,
+            "frames": 93,
+            "savedFps": 15.251,
+            "audioSeconds": 6.098,
+            "lastFrameSeconds": 6.089,
+            "worstGapMs": 73,
+            "previewSavedMeanAbsoluteRgbError": [
+              2.562,
+              3.884
+            ],
+            "toneCount": 6
+          },
+          {
+            "mode": "warm",
+            "target": 6,
+            "atDeadline": false,
+            "preview": [
+              640,
+              360
+            ],
+            "mime": "video/webm",
+            "bytes": 87621,
+            "kbps": 114.969,
+            "speechAnalysisDuration": 6.06,
+            "playback": {
+              "firstFrameMs": 12,
+              "seekMs": 14,
+              "playbackTime": 1.76102,
+              "stalls": 0,
+              "decoded": 30,
+              "dropped": 0,
+              "duration": 6.115,
+              "width": 640,
+              "height": 360
+            },
+            "processingMs": 206,
+            "source": {
+              "frames": 95,
+              "pulses": 6,
+              "worstGapMs": 72
+            },
+            "nodeProcessStartMiB": 66.176,
+            "nodeProcessPeakMiB": 70.703,
+            "peakArrayBuffersMiB": 19.26,
+            "nodeCpuMs": 62,
+            "frames": 92,
+            "savedFps": 15.089,
+            "audioSeconds": 6.097,
+            "lastFrameSeconds": 6.049,
+            "worstGapMs": 73,
+            "previewSavedMeanAbsoluteRgbError": [
+              5.112,
+              6.519
+            ],
+            "toneCount": 6
+          },
+          {
+            "mode": "blue",
+            "target": 6,
+            "atDeadline": false,
+            "preview": [
+              640,
+              360
+            ],
+            "mime": "video/webm",
+            "bytes": 82775,
+            "kbps": 108.593,
+            "speechAnalysisDuration": 6.06,
+            "playback": {
+              "firstFrameMs": 12,
+              "seekMs": 14,
+              "playbackTime": 1.760014,
+              "stalls": 0,
+              "decoded": 31,
+              "dropped": 0,
+              "duration": 6.165,
+              "width": 640,
+              "height": 360
+            },
+            "processingMs": 204,
+            "source": {
+              "frames": 94,
+              "pulses": 6,
+              "worstGapMs": 80
+            },
+            "nodeProcessStartMiB": 66.215,
+            "nodeProcessPeakMiB": 67.742,
+            "peakArrayBuffersMiB": 19.701,
+            "nodeCpuMs": 94,
+            "frames": 94,
+            "savedFps": 15.415,
+            "audioSeconds": 6.098,
+            "lastFrameSeconds": 6.099,
+            "worstGapMs": 73,
+            "previewSavedMeanAbsoluteRgbError": [
+              1.97,
+              2.693
+            ],
+            "toneCount": 6
+          }
+        ]
+      },
+      {
+        "client": "av-desktop-90",
+        "samples": [
+          {
+            "mode": "original",
+            "target": 90,
+            "atDeadline": false,
+            "preview": [
+              1920,
+              1080
+            ],
+            "mime": "video/webm",
+            "bytes": 4034636,
+            "kbps": 357.562,
+            "speechAnalysisDuration": 90.06,
+            "playback": {
+              "firstFrameMs": 127,
+              "seekMs": 33,
+              "playbackTime": 1.84816,
+              "stalls": 0,
+              "decoded": 38,
+              "dropped": 2,
+              "duration": 90.272,
+              "width": 1920,
+              "height": 1080
+            },
+            "processingMs": 222,
+            "source": {
+              "frames": 2162,
+              "pulses": 90,
+              "worstGapMs": 51
+            },
+            "nodeProcessStartMiB": 65.828,
+            "nodeProcessPeakMiB": 69.691,
+            "peakArrayBuffersMiB": 20.088,
+            "nodeCpuMs": 311,
+            "frames": 2156,
+            "savedFps": 23.884,
+            "audioSeconds": 90.27,
+            "lastFrameSeconds": 90.222,
+            "worstGapMs": 289,
+            "previewSavedMeanAbsoluteRgbError": [
+              3.618,
+              5.048
+            ],
+            "toneCount": 90,
+            "sync": {
+              "visiblePulses": 90,
+              "compared": 90,
+              "missing": [],
+              "medianVideoMinusToneMs": -18,
+              "p95AbsoluteMs": 20,
+              "maxAbsoluteMs": 22,
+              "endMinusStartMs": -5.6
+            }
+          }
+        ]
+      },
+      {
+        "client": "av-mobile-600",
+        "samples": [
+          {
+            "mode": "original",
+            "target": 600,
+            "atDeadline": true,
+            "preview": [
+              960,
+              540
+            ],
+            "mime": "video/webm",
+            "bytes": 13290053,
+            "kbps": 177.227,
+            "speechAnalysisDuration": 599.82,
+            "playback": {
+              "firstFrameMs": 108,
+              "seekMs": 22,
+              "playbackTime": 1.851038,
+              "stalls": 0,
+              "decoded": 35,
+              "dropped": 0,
+              "duration": 599.934,
+              "width": 960,
+              "height": 540
+            },
+            "processingMs": 697,
+            "source": {
+              "frames": 11997,
+              "pulses": 600,
+              "worstGapMs": 91
+            },
+            "nodeProcessStartMiB": 65.316,
+            "nodeProcessPeakMiB": 108.063,
+            "peakArrayBuffersMiB": 42.225,
+            "nodeCpuMs": 2547,
+            "frames": 11993,
+            "savedFps": 19.991,
+            "audioSeconds": 599.91,
+            "lastFrameSeconds": 599.884,
+            "worstGapMs": 221,
+            "previewSavedMeanAbsoluteRgbError": [
+              3.928,
+              3.045
+            ],
+            "toneCount": 600,
+            "sync": {
+              "visiblePulses": 600,
+              "compared": 599,
+              "missing": [],
+              "medianVideoMinusToneMs": -34,
+              "p95AbsoluteMs": 39,
+              "maxAbsoluteMs": 41,
+              "endMinusStartMs": 11.4
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "previews": {
+    "before": {
+      "before": true,
+      "seconds": 6,
+      "camera": "Chromium synthetic",
+      "runs": [
+        {
+          "width": 1280,
+          "mode": "original",
+          "input": "1920×1080",
+          "inputFps": 20,
+          "videoSize": "1920×1080",
+          "startupMs": 480.9,
+          "elapsed": 6,
+          "previewFps": 23.99,
+          "animationFps": 239.75,
+          "p95FrameGapMs": 4.3,
+          "tasksOver50ms": 0,
+          "mainThreadLongTaskMs": 0,
+          "maskAllocations": 0,
+          "failed": false,
+          "released": true
+        },
+        {
+          "width": 1280,
+          "mode": "blur",
+          "input": "1920×1080",
+          "inputFps": 20,
+          "videoSize": "1920×1080",
+          "startupMs": 328.6,
+          "elapsed": 6.02,
+          "previewFps": 23.58,
+          "animationFps": 62.1,
+          "p95FrameGapMs": 21,
+          "tasksOver50ms": 0,
+          "mainThreadLongTaskMs": 0,
+          "maskAllocations": 374,
+          "failed": false,
+          "released": true
+        },
+        {
+          "width": 1280,
+          "mode": "office",
+          "input": "1920×1080",
+          "inputFps": 20,
+          "videoSize": "1920×1080",
+          "startupMs": 235.4,
+          "elapsed": 6.03,
+          "previewFps": 23.7,
+          "animationFps": 62.31,
+          "p95FrameGapMs": 20.9,
+          "tasksOver50ms": 0,
+          "mainThreadLongTaskMs": 0,
+          "maskAllocations": 376,
+          "failed": false,
+          "released": true
+        },
+        {
+          "width": 390,
+          "mode": "original",
+          "input": "1920×1080",
+          "inputFps": 20,
+          "videoSize": "1920×1080",
+          "startupMs": 66,
+          "elapsed": 6,
+          "previewFps": 23.83,
+          "animationFps": 239.79,
+          "p95FrameGapMs": 4.3,
+          "tasksOver50ms": 0,
+          "mainThreadLongTaskMs": 0,
+          "maskAllocations": 0,
+          "failed": false,
+          "released": true
+        },
+        {
+          "width": 390,
+          "mode": "blur",
+          "input": "1920×1080",
+          "inputFps": 20,
+          "videoSize": "1920×1080",
+          "startupMs": 311.2,
+          "elapsed": 6.03,
+          "previewFps": 23.89,
+          "animationFps": 62.39,
+          "p95FrameGapMs": 20.9,
+          "tasksOver50ms": 0,
+          "mainThreadLongTaskMs": 0,
+          "maskAllocations": 376,
+          "failed": false,
+          "released": true
+        },
+        {
+          "width": 390,
+          "mode": "office",
+          "input": "1920×1080",
+          "inputFps": 20,
+          "videoSize": "1920×1080",
+          "startupMs": 283.9,
+          "elapsed": 6.03,
+          "previewFps": 23.38,
+          "animationFps": 59.87,
+          "p95FrameGapMs": 20.9,
+          "tasksOver50ms": 0,
+          "mainThreadLongTaskMs": 0,
+          "maskAllocations": 361,
+          "failed": false,
+          "released": true
+        }
+      ],
+      "browser": "159.0.8154.59"
+    },
+    "after": {
+      "before": false,
+      "seconds": 6,
+      "camera": "Chromium synthetic",
+      "runs": [
+        {
+          "width": 1280,
+          "mode": "original",
+          "input": "1920×1080",
+          "inputFps": 20,
+          "videoSize": "1920×1080",
+          "startupMs": 281.2,
+          "elapsed": 6,
+          "previewFps": 19.99,
+          "animationFps": 239.87,
+          "p95FrameGapMs": 4.3,
+          "tasksOver50ms": 0,
+          "mainThreadLongTaskMs": 0,
+          "maskAllocations": 0,
+          "failed": false,
+          "released": true
+        },
+        {
+          "width": 1280,
+          "mode": "blur",
+          "input": "1280×720",
+          "inputFps": 20,
+          "videoSize": "1280×720",
+          "startupMs": 356.5,
+          "elapsed": 6,
+          "previewFps": 19.99,
+          "animationFps": 232.19,
+          "p95FrameGapMs": 4.3,
+          "tasksOver50ms": 0,
+          "mainThreadLongTaskMs": 0,
+          "maskAllocations": 0,
+          "failed": false,
+          "released": true
+        },
+        {
+          "width": 1280,
+          "mode": "office",
+          "input": "1280×720",
+          "inputFps": 20,
+          "videoSize": "1280×720",
+          "startupMs": 165.3,
+          "elapsed": 6,
+          "previewFps": 20,
+          "animationFps": 228.16,
+          "p95FrameGapMs": 4.4,
+          "tasksOver50ms": 0,
+          "mainThreadLongTaskMs": 0,
+          "maskAllocations": 0,
+          "failed": false,
+          "released": true
+        },
+        {
+          "width": 390,
+          "mode": "original",
+          "input": "960×540",
+          "inputFps": 20,
+          "videoSize": "960×540",
+          "startupMs": 73.5,
+          "elapsed": 6,
+          "previewFps": 19.99,
+          "animationFps": 239.94,
+          "p95FrameGapMs": 4.3,
+          "tasksOver50ms": 0,
+          "mainThreadLongTaskMs": 0,
+          "maskAllocations": 0,
+          "failed": false,
+          "released": true
+        },
+        {
+          "width": 390,
+          "mode": "blur",
+          "input": "640×360",
+          "inputFps": 15,
+          "videoSize": "640×360",
+          "startupMs": 272.5,
+          "elapsed": 6,
+          "previewFps": 14.99,
+          "animationFps": 237.17,
+          "p95FrameGapMs": 4.3,
+          "tasksOver50ms": 0,
+          "mainThreadLongTaskMs": 0,
+          "maskAllocations": 0,
+          "failed": false,
+          "released": true
+        },
+        {
+          "width": 390,
+          "mode": "office",
+          "input": "640×360",
+          "inputFps": 15,
+          "videoSize": "640×360",
+          "startupMs": 161.2,
+          "elapsed": 6,
+          "previewFps": 14.83,
+          "animationFps": 236.87,
+          "p95FrameGapMs": 4.3,
+          "tasksOver50ms": 0,
+          "mainThreadLongTaskMs": 0,
+          "maskAllocations": 0,
+          "failed": false,
+          "released": true
+        }
+      ],
+      "browser": "159.0.8154.59"
+    }
+  },
+  "records": {
+    "before": {
+      "synthetic": true,
+      "node": "v24.22.1",
+      "runs": 15,
+      "records": 1201,
+      "students": 60,
+      "jsonMiB": 21.23,
+      "student": {
+        "medianMs": 79.194,
+        "maxMs": 95.696,
+        "medianHeapDeltaMiB": 44.321
+      },
+      "professor": {
+        "medianMs": 72.462,
+        "maxMs": 93.894,
+        "medianHeapDeltaMiB": 44.423
+      },
+      "retry": {
+        "medianMs": 84.532,
+        "maxMs": 90.104,
+        "medianHeapDeltaMiB": 44.259
+      },
+      "processPeakMiB": 228.7
+    },
+    "after": {
+      "synthetic": true,
+      "node": "v24.22.1",
+      "runs": 15,
+      "records": 1201,
+      "students": 60,
+      "jsonMiB": 21.23,
+      "student": {
+        "medianMs": 0.055,
+        "maxMs": 0.092,
+        "medianHeapDeltaMiB": 0.054
+      },
+      "professor": {
+        "medianMs": 0.322,
+        "maxMs": 0.777,
+        "medianHeapDeltaMiB": 0.642
+      },
+      "retry": {
+        "medianMs": 0.058,
+        "maxMs": 0.076,
+        "medianHeapDeltaMiB": 0.009
+      },
+      "processPeakMiB": 87.2
+    }
+  },
+  "assets": {
+    "before": {
+      "bytes": 14936533,
+      "clients": 6,
+      "clientPauseMs": 80,
+      "median": {
+        "elapsedMs": 176.88,
+        "initialMiB": 64.31,
+        "peakMiB": 150.35,
+        "extraBuffersMiB": 85.53
+      },
+      "trials": [
+        {
+          "elapsedMs": 183.36,
+          "initialMiB": 64.31,
+          "peakMiB": 150.32,
+          "extraBuffersMiB": 85.53
+        },
+        {
+          "elapsedMs": 176.88,
+          "initialMiB": 64.63,
+          "peakMiB": 150.66,
+          "extraBuffersMiB": 85.53
+        },
+        {
+          "elapsedMs": 176.91,
+          "initialMiB": 64.51,
+          "peakMiB": 150.49,
+          "extraBuffersMiB": 85.53
+        },
+        {
+          "elapsedMs": 172.86,
+          "initialMiB": 64,
+          "peakMiB": 150.35,
+          "extraBuffersMiB": 85.53
+        },
+        {
+          "elapsedMs": 165.8,
+          "initialMiB": 64.09,
+          "peakMiB": 150.29,
+          "extraBuffersMiB": 85.53
+        }
+      ]
+    },
+    "after": {
+      "bytes": 14936533,
+      "clients": 6,
+      "clientPauseMs": 80,
+      "median": {
+        "elapsedMs": 201.27,
+        "initialMiB": 64.28,
+        "peakMiB": 97.03,
+        "extraBuffersMiB": 30
+      },
+      "trials": [
+        {
+          "elapsedMs": 201.27,
+          "initialMiB": 64.09,
+          "peakMiB": 84.06,
+          "extraBuffersMiB": 18.31
+        },
+        {
+          "elapsedMs": 185.33,
+          "initialMiB": 64.36,
+          "peakMiB": 97.03,
+          "extraBuffersMiB": 30
+        },
+        {
+          "elapsedMs": 176.26,
+          "initialMiB": 64.28,
+          "peakMiB": 85.19,
+          "extraBuffersMiB": 18.75
+        },
+        {
+          "elapsedMs": 224.93,
+          "initialMiB": 64.23,
+          "peakMiB": 99.09,
+          "extraBuffersMiB": 31.56
+        },
+        {
+          "elapsedMs": 203.9,
+          "initialMiB": 64.51,
+          "peakMiB": 98.71,
+          "extraBuffersMiB": 31.38
+        }
+      ]
+    }
+  },
+  "audioDecode": {
+    "before": {
+      "synthetic": true,
+      "node": "v24.22.1",
+      "mockSTT": true,
+      "memoryExcludesChildProcesses": true,
+      "results": [
+        {
+          "duration": 90,
+          "concurrency": 1,
+          "inputMiB": 0.55,
+          "outputMiB": 2.75,
+          "initialMiB": 55.75,
+          "peakMiB": 72.23,
+          "uploadHandlingMs": 13.3,
+          "finishMs": 112.3,
+          "nodeCpuMs": 16,
+          "maxEventLoopDelayMs": 24.1
+        },
+        {
+          "duration": 600,
+          "concurrency": 1,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "initialMiB": 58.73,
+          "peakMiB": 150.22,
+          "uploadHandlingMs": 68,
+          "finishMs": 394,
+          "nodeCpuMs": 173,
+          "maxEventLoopDelayMs": 47.3
+        },
+        {
+          "duration": 600,
+          "concurrency": 2,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "initialMiB": 58.75,
+          "peakMiB": 216.3,
+          "uploadHandlingMs": 133.5,
+          "finishMs": 538.1,
+          "nodeCpuMs": 438,
+          "maxEventLoopDelayMs": 58.2
+        }
+      ]
+    },
+    "after": {
+      "synthetic": true,
+      "node": "v24.22.1",
+      "mockSTT": true,
+      "memoryExcludesChildProcesses": true,
+      "results": [
+        {
+          "duration": 90,
+          "concurrency": 1,
+          "inputMiB": 0.55,
+          "outputMiB": 2.75,
+          "initialMiB": 55.7,
+          "peakMiB": 66.78,
+          "uploadHandlingMs": 11.5,
+          "finishMs": 86.8,
+          "nodeCpuMs": 32,
+          "maxEventLoopDelayMs": 22
+        },
+        {
+          "duration": 600,
+          "concurrency": 1,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "initialMiB": 58.85,
+          "peakMiB": 105.98,
+          "uploadHandlingMs": 37.5,
+          "finishMs": 326.6,
+          "nodeCpuMs": 250,
+          "maxEventLoopDelayMs": 20.6
+        },
+        {
+          "duration": 600,
+          "concurrency": 2,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "initialMiB": 58.84,
+          "peakMiB": 152.84,
+          "uploadHandlingMs": 75.7,
+          "finishMs": 402.8,
+          "nodeCpuMs": 344,
+          "maxEventLoopDelayMs": 24.6
+        }
+      ]
+    }
+  },
+  "retainedAudioLoopback": {
+    "notes": "Local HTTP, synthetic STT, WAL on temporary disk. Peak RSS excludes FFmpeg and sink process.",
+    "before": [
+      [
+        {
+          "duration": 90,
+          "concurrency": 1,
+          "inputMiB": 0.55,
+          "outputMiB": 2.75,
+          "retainedMiB": 2.75,
+          "diskMiB": 3.06,
+          "initialMiB": 57.36,
+          "peakMiB": 82,
+          "uploadHandlingMs": 17.5,
+          "finishMs": 107.1,
+          "nodeCpuMs": 47,
+          "maxEventLoopDelayMs": 22.5
+        },
+        {
+          "duration": 600,
+          "concurrency": 1,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "retainedMiB": 18.31,
+          "diskMiB": 37.22,
+          "initialMiB": 60.74,
+          "peakMiB": 185.36,
+          "uploadHandlingMs": 47.4,
+          "finishMs": 415.8,
+          "nodeCpuMs": 312,
+          "maxEventLoopDelayMs": 69.1
+        },
+        {
+          "duration": 600,
+          "concurrency": 2,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "retainedMiB": 36.62,
+          "diskMiB": 55.61,
+          "initialMiB": 60.92,
+          "peakMiB": 250.4,
+          "uploadHandlingMs": 93.7,
+          "finishMs": 518.9,
+          "nodeCpuMs": 563,
+          "maxEventLoopDelayMs": 66
+        }
+      ],
+      [
+        {
+          "duration": 90,
+          "concurrency": 1,
+          "inputMiB": 0.55,
+          "outputMiB": 2.75,
+          "retainedMiB": 2.75,
+          "diskMiB": 3.06,
+          "initialMiB": 57.66,
+          "peakMiB": 84.25,
+          "uploadHandlingMs": 17.7,
+          "finishMs": 108,
+          "nodeCpuMs": 78,
+          "maxEventLoopDelayMs": 23.2
+        },
+        {
+          "duration": 600,
+          "concurrency": 1,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "retainedMiB": 18.31,
+          "diskMiB": 37.22,
+          "initialMiB": 60.64,
+          "peakMiB": 185.04,
+          "uploadHandlingMs": 48.4,
+          "finishMs": 411.7,
+          "nodeCpuMs": 281,
+          "maxEventLoopDelayMs": 65.4
+        },
+        {
+          "duration": 600,
+          "concurrency": 2,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "retainedMiB": 36.62,
+          "diskMiB": 55.61,
+          "initialMiB": 60.79,
+          "peakMiB": 268.38,
+          "uploadHandlingMs": 94.4,
+          "finishMs": 517.2,
+          "nodeCpuMs": 532,
+          "maxEventLoopDelayMs": 66.8
+        }
+      ],
+      [
+        {
+          "duration": 90,
+          "concurrency": 1,
+          "inputMiB": 0.55,
+          "outputMiB": 2.75,
+          "retainedMiB": 2.75,
+          "diskMiB": 3.06,
+          "initialMiB": 57.75,
+          "peakMiB": 78.87,
+          "uploadHandlingMs": 16.7,
+          "finishMs": 112.2,
+          "nodeCpuMs": 156,
+          "maxEventLoopDelayMs": 25.6
+        },
+        {
+          "duration": 600,
+          "concurrency": 1,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "retainedMiB": 18.31,
+          "diskMiB": 37.22,
+          "initialMiB": 60.67,
+          "peakMiB": 185.93,
+          "uploadHandlingMs": 48,
+          "finishMs": 428.4,
+          "nodeCpuMs": 360,
+          "maxEventLoopDelayMs": 68.7
+        },
+        {
+          "duration": 600,
+          "concurrency": 2,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "retainedMiB": 36.62,
+          "diskMiB": 55.61,
+          "initialMiB": 60.71,
+          "peakMiB": 288.05,
+          "uploadHandlingMs": 94.8,
+          "finishMs": 517.8,
+          "nodeCpuMs": 469,
+          "maxEventLoopDelayMs": 67
+        }
+      ]
+    ],
+    "after": [
+      [
+        {
+          "duration": 90,
+          "concurrency": 1,
+          "inputMiB": 0.55,
+          "outputMiB": 2.75,
+          "retainedMiB": 2.75,
+          "diskMiB": 3.06,
+          "initialMiB": 57.48,
+          "peakMiB": 78.65,
+          "uploadHandlingMs": 16.3,
+          "finishMs": 109.6,
+          "nodeCpuMs": 78,
+          "maxEventLoopDelayMs": 24.1
+        },
+        {
+          "duration": 600,
+          "concurrency": 1,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "retainedMiB": 18.31,
+          "diskMiB": 37.22,
+          "initialMiB": 60.69,
+          "peakMiB": 131.58,
+          "uploadHandlingMs": 48.6,
+          "finishMs": 540.8,
+          "nodeCpuMs": 391,
+          "maxEventLoopDelayMs": 91.2
+        },
+        {
+          "duration": 600,
+          "concurrency": 2,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "retainedMiB": 36.62,
+          "diskMiB": 55.61,
+          "initialMiB": 60.56,
+          "peakMiB": 179.62,
+          "uploadHandlingMs": 111.5,
+          "finishMs": 730.6,
+          "nodeCpuMs": 703,
+          "maxEventLoopDelayMs": 102.6
+        }
+      ],
+      [
+        {
+          "duration": 90,
+          "concurrency": 1,
+          "inputMiB": 0.55,
+          "outputMiB": 2.75,
+          "retainedMiB": 2.75,
+          "diskMiB": 3.06,
+          "initialMiB": 57.39,
+          "peakMiB": 78.51,
+          "uploadHandlingMs": 17.3,
+          "finishMs": 108.4,
+          "nodeCpuMs": 79,
+          "maxEventLoopDelayMs": 26.5
+        },
+        {
+          "duration": 600,
+          "concurrency": 1,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "retainedMiB": 18.31,
+          "diskMiB": 37.22,
+          "initialMiB": 60.77,
+          "peakMiB": 133.1,
+          "uploadHandlingMs": 49.7,
+          "finishMs": 422,
+          "nodeCpuMs": 375,
+          "maxEventLoopDelayMs": 75.9
+        },
+        {
+          "duration": 600,
+          "concurrency": 2,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "retainedMiB": 36.62,
+          "diskMiB": 55.61,
+          "initialMiB": 60.71,
+          "peakMiB": 187.85,
+          "uploadHandlingMs": 93.9,
+          "finishMs": 536.1,
+          "nodeCpuMs": 578,
+          "maxEventLoopDelayMs": 74.9
+        }
+      ],
+      [
+        {
+          "duration": 90,
+          "concurrency": 1,
+          "inputMiB": 0.55,
+          "outputMiB": 2.75,
+          "retainedMiB": 2.75,
+          "diskMiB": 3.06,
+          "initialMiB": 57.58,
+          "peakMiB": 85.24,
+          "uploadHandlingMs": 16.8,
+          "finishMs": 109.4,
+          "nodeCpuMs": 110,
+          "maxEventLoopDelayMs": 20.7
+        },
+        {
+          "duration": 600,
+          "concurrency": 1,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "retainedMiB": 18.31,
+          "diskMiB": 37.22,
+          "initialMiB": 60.64,
+          "peakMiB": 132.8,
+          "uploadHandlingMs": 49.6,
+          "finishMs": 421.8,
+          "nodeCpuMs": 328,
+          "maxEventLoopDelayMs": 69.6
+        },
+        {
+          "duration": 600,
+          "concurrency": 2,
+          "inputMiB": 3.72,
+          "outputMiB": 18.31,
+          "retainedMiB": 36.62,
+          "diskMiB": 55.61,
+          "initialMiB": 60.59,
+          "peakMiB": 185.1,
+          "uploadHandlingMs": 97.4,
+          "finishMs": 534.5,
+          "nodeCpuMs": 672,
+          "maxEventLoopDelayMs": 72.7
+        }
+      ]
+    ]
+  }
+}
