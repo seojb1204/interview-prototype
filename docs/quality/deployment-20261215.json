@@ -1,0 +1,1027 @@
+{
+  "scope": "2026-12-15 KST. Read-only production comparisons, approved synthetic external tests and MyInterview-only cutover. Report times in UTC.",
+  "git": {
+    "branch": "codex/myinterview-quality-20261215",
+    "localTag": "release/myinterview-20261215",
+    "reportTag": "qa/myinterview-20261215-final",
+    "deployed": "f173c91a863578143ffb5f650769fc375f7b9d7b",
+    "github": [
+      {
+        "hash": "20fef662d31136d78aefbc3d67a54aa691cc35bc",
+        "ref": "refs/heads/feature/practice-media-20261212"
+      },
+      {
+        "hash": "20fef662d31136d78aefbc3d67a54aa691cc35bc",
+        "ref": "refs/heads/main"
+      }
+    ],
+    "pushed": false
+  },
+  "priorRelease": {
+    "name": "qa10-20261214-r1",
+    "filesCompared": 50,
+    "identical": 36,
+    "delta": [
+      {
+        "path": "deploy/README.md",
+        "change": "addedOrModified"
+      },
+      {
+        "path": "domain.mjs",
+        "change": "addedOrModified"
+      },
+      {
+        "path": "dongseol.mjs",
+        "change": "addedOrModified"
+      },
+      {
+        "path": "provider.mjs",
+        "change": "addedOrModified"
+      },
+      {
+        "path": "public/app.js",
+        "change": "addedOrModified"
+      },
+      {
+        "path": "public/practice-ui.js",
+        "change": "addedOrModified"
+      },
+      {
+        "path": "public/style.css",
+        "change": "addedOrModified"
+      },
+      {
+        "path": "public/video-capture.js",
+        "change": "addedOrModified"
+      },
+      {
+        "path": "scripts/browser-check.mjs",
+        "change": "lineEndingsOnly"
+      },
+      {
+        "path": "scripts/media-public-check.mjs",
+        "change": "absent"
+      },
+      {
+        "path": "scripts/practice-browser-check.mjs",
+        "change": "lineEndingsOnly"
+      },
+      {
+        "path": "server.mjs",
+        "change": "addedOrModified"
+      },
+      {
+        "path": "tests/media.test.mjs",
+        "change": "lineEndingsOnly"
+      },
+      {
+        "path": "video.mjs",
+        "change": "lineEndingsOnly"
+      }
+    ]
+  },
+  "tests": {
+    "windows": {
+      "node": "v24.22.1",
+      "media": false,
+      "stages": [
+        {
+          "name": "syntax",
+          "passed": true,
+          "ms": 3099
+        },
+        {
+          "name": "unit",
+          "passed": true,
+          "ms": 1583,
+          "tests": 139
+        },
+        {
+          "name": "evaluation",
+          "passed": true,
+          "ms": 83
+        },
+        {
+          "name": "speech",
+          "passed": true,
+          "ms": 324
+        },
+        {
+          "name": "containers",
+          "passed": true,
+          "ms": 884
+        },
+        {
+          "name": "login",
+          "passed": true,
+          "ms": 2092
+        },
+        {
+          "name": "portal",
+          "passed": true,
+          "ms": 6602
+        },
+        {
+          "name": "bank",
+          "passed": true,
+          "ms": 1636
+        },
+        {
+          "name": "practice",
+          "passed": true,
+          "ms": 19859
+        },
+        {
+          "name": "roles",
+          "passed": true,
+          "ms": 7058
+        },
+        {
+          "name": "recovery",
+          "passed": true,
+          "ms": 46893
+        },
+        {
+          "name": "resume",
+          "passed": true,
+          "ms": 26643
+        },
+        {
+          "name": "screens",
+          "passed": true,
+          "ms": 2817
+        }
+      ]
+    },
+    "linux": {
+      "node": "v24.22.1",
+      "pass": 139,
+      "fail": 0,
+      "skipped": 0,
+      "fixtureReplayMatchesWindows": true
+    },
+    "screens": {
+      "folder": "test-results/after",
+      "count": 40,
+      "overflow": []
+    },
+    "portal": {
+      "passed": true,
+      "chrome": "159.0.8154.59",
+      "visits": [
+        {
+          "id": "learner",
+          "passive": true,
+          "remember": false
+        },
+        {
+          "id": "learner",
+          "passive": false,
+          "remember": true
+        },
+        {
+          "id": "coach",
+          "passive": true,
+          "remember": false
+        },
+        {
+          "id": "coach",
+          "passive": false,
+          "remember": false
+        }
+      ],
+      "realMediaRecorder": true,
+      "screens": [
+        "390x844",
+        "1280x900"
+      ],
+      "roleFlow": "student-record-submit-teacher-play-comment-student-return-logout",
+      "auth": "simulated broker",
+      "providers": "mock",
+      "storage": "local",
+      "externalRequests": 0
+    }
+  },
+  "models": {
+    "calls": [
+      {
+        "service": "OpenAI",
+        "at": "2026-12-15T09:24:03.682Z",
+        "model": "gpt-5-mini",
+        "requests": [
+          {
+            "operation": "model1",
+            "status": 404,
+            "ms": 2787
+          }
+        ]
+      },
+      {
+        "service": "OpenAI",
+        "at": "2026-12-15T09:32:12.814Z",
+        "model": "gpt-6-luna",
+        "requests": [
+          {
+            "operation": "luna1",
+            "status": 200,
+            "ms": 11622
+          }
+        ],
+        "tokens": {
+          "input": 1728,
+          "output": 1015
+        },
+        "scoresBeforeLocalChange": [
+          100,
+          55,
+          18.75,
+          0,
+          0
+        ]
+      },
+      {
+        "service": "OpenAI",
+        "at": "2026-12-15T09:32:37.465Z",
+        "model": "gpt-6-luna",
+        "requests": [
+          {
+            "operation": "luna2",
+            "status": 200,
+            "ms": 10869
+          }
+        ],
+        "tokens": {
+          "input": 1728,
+          "output": 1442
+        },
+        "scoresBeforeLocalChange": [
+          100,
+          45,
+          18.75,
+          0,
+          0
+        ]
+      },
+      {
+        "service": "Groq",
+        "at": "2026-12-15T09:23:47.667Z",
+        "model": "whisper-large-v3-turbo",
+        "requests": [
+          {
+            "operation": "speech",
+            "status": 200,
+            "ms": 672
+          }
+        ]
+      },
+      {
+        "service": "S3",
+        "at": "2026-12-15T09:23:32.237Z",
+        "requests": [
+          {
+            "operation": "PUT",
+            "status": 200,
+            "ms": 208
+          },
+          {
+            "operation": "GET",
+            "status": 206,
+            "ms": 42
+          },
+          {
+            "operation": "DELETE",
+            "status": 204,
+            "ms": 26
+          }
+        ]
+      }
+    ],
+    "sample": "fixtures/luna-20261215.json",
+    "ids": [
+      "specific",
+      "ordinary",
+      "padded",
+      "offtopic",
+      "conflict"
+    ],
+    "preFix": [
+      {
+        "id": "specific",
+        "range": 0,
+        "scores": [
+          100,
+          100
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "ordinary",
+        "range": 10,
+        "scores": [
+          55,
+          45
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 2,
+        "checkSetVariants": 2
+      },
+      {
+        "id": "padded",
+        "range": 0,
+        "scores": [
+          18.75,
+          18.75
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "offtopic",
+        "range": 0,
+        "scores": [
+          0,
+          0
+        ],
+        "statuses": [
+          "unrelated"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      },
+      {
+        "id": "conflict",
+        "range": 0,
+        "scores": [
+          0,
+          0
+        ],
+        "statuses": [
+          "answered"
+        ],
+        "focusVariants": 1,
+        "checkSetVariants": 1
+      }
+    ],
+    "preFixIssues": [
+      {
+        "id": "ordinary",
+        "reason": "repeat range"
+      }
+    ],
+    "rescoredWithSameResponses": {
+      "mode": "supplied-offline-responses",
+      "cases": 5,
+      "runs": 2,
+      "pairChecks": 4,
+      "quotes": 58,
+      "correspondence": {
+        "expected": 60,
+        "observed": 54,
+        "sameCheck": 54,
+        "sameSourceAndSpan": 52,
+        "review": [
+          {
+            "run": 1,
+            "id": "specific",
+            "missing": [],
+            "extra": [],
+            "differentEvidence": [
+              "S2"
+            ]
+          },
+          {
+            "run": 1,
+            "id": "conflict",
+            "missing": [
+              "I2",
+              "I3",
+              "S1"
+            ],
+            "extra": [],
+            "differentEvidence": []
+          },
+          {
+            "run": 2,
+            "id": "specific",
+            "missing": [],
+            "extra": [],
+            "differentEvidence": [
+              "S2"
+            ]
+          },
+          {
+            "run": 2,
+            "id": "conflict",
+            "missing": [
+              "I2",
+              "I3",
+              "S1"
+            ],
+            "extra": [],
+            "differentEvidence": []
+          }
+        ]
+      },
+      "failures": [],
+      "results": [
+        {
+          "id": "specific",
+          "range": 0,
+          "scores": [
+            100,
+            100
+          ],
+          "statuses": [
+            "answered"
+          ],
+          "focusVariants": 1,
+          "checkSetVariants": 1
+        },
+        {
+          "id": "ordinary",
+          "range": 0,
+          "scores": [
+            50,
+            50
+          ],
+          "statuses": [
+            "answered"
+          ],
+          "focusVariants": 1,
+          "checkSetVariants": 1
+        },
+        {
+          "id": "padded",
+          "range": 0,
+          "scores": [
+            18.75,
+            18.75
+          ],
+          "statuses": [
+            "answered"
+          ],
+          "focusVariants": 1,
+          "checkSetVariants": 1
+        },
+        {
+          "id": "offtopic",
+          "range": 0,
+          "scores": [
+            0,
+            0
+          ],
+          "statuses": [
+            "unrelated"
+          ],
+          "focusVariants": 1,
+          "checkSetVariants": 1
+        },
+        {
+          "id": "conflict",
+          "range": 0,
+          "scores": [
+            0,
+            0
+          ],
+          "statuses": [
+            "answered"
+          ],
+          "focusVariants": 1,
+          "checkSetVariants": 1
+        }
+      ]
+    },
+    "identicalFeedbackText": true,
+    "limit": "One question, five synthetic answers, two actual Luna requests, no new call after the server-side scoring correction. Follow-up model outputs were mocked.",
+    "scheduleFromServer": {
+      "state": "checked",
+      "at": 1797328310631,
+      "models": [
+        {
+          "name": "gpt-6-luna",
+          "shutdown": null
+        },
+        {
+          "name": "gpt-5-mini",
+          "shutdown": "2026-12-11"
+        }
+      ]
+    },
+    "configuredFallbackModels": []
+  },
+  "media": {
+    "groq": {
+      "referenceCharacters": 74,
+      "recognizedCharacters": 74,
+      "edits": 0,
+      "normalizedCER": 0,
+      "status": "estimate",
+      "duration": 17.28,
+      "syllablesPerMinute": 257
+    },
+    "storage": {
+      "bytes": 574402,
+      "sha256": "778271e95430211262f435e4e64533bab581cca0679b8214b9fa010ef48dce60",
+      "range": "bytes 0-574401/574402",
+      "equal": true,
+      "aes256": true,
+      "delete204": true
+    },
+    "ubuntuStreams": {
+      "preserved": 11,
+      "remux": 10,
+      "checkedStreams": 22,
+      "includesTenMinutes": true,
+      "chromeSignalsOnly": true
+    },
+    "windowsContainers": {
+      "passed": true,
+      "version": "9.0.2-full_build-www.gyan.dev",
+      "accepted": [
+        "webm",
+        "mp4"
+      ],
+      "deadlineClips": 2,
+      "emptyOrAbsentTracksRejected": 4,
+      "corruptRejected": 1
+    },
+    "ubuntuContainers": {
+      "passed": true,
+      "version": "6.1.1-3ubuntu5",
+      "accepted": [
+        "webm",
+        "mp4"
+      ],
+      "deadlineClips": 2,
+      "emptyOrAbsentTracksRejected": 4,
+      "corruptRejected": 1
+    },
+    "ubuntuCgroup": {
+      "memoryHighMiB": 192,
+      "memoryMaxMiB": 256,
+      "tasksMax": 64,
+      "retainedAudioSeries": [
+        {
+          "duration": 90,
+          "concurrency": 1,
+          "rounds": 3,
+          "peakMiB": 192.86,
+          "tasksPeak": 27,
+          "memoryHighEvents": 1756,
+          "memoryMaxEvents": 0,
+          "oom": 0,
+          "killed": 0,
+          "finishTotalMs": 2765.7
+        },
+        {
+          "duration": 600,
+          "concurrency": 1,
+          "rounds": 3,
+          "peakMiB": 192.5,
+          "tasksPeak": 27,
+          "memoryHighEvents": 620,
+          "memoryMaxEvents": 0,
+          "oom": 0,
+          "killed": 0,
+          "finishTotalMs": 12919
+        },
+        {
+          "duration": 600,
+          "concurrency": 2,
+          "rounds": 3,
+          "peakMiB": 193.91,
+          "tasksPeak": 27,
+          "memoryHighEvents": 889,
+          "memoryMaxEvents": 0,
+          "oom": 0,
+          "killed": 0,
+          "finishTotalMs": 12712.5
+        }
+      ],
+      "nginxIntegration": {
+        "node": "v24.22.1",
+        "synthetic": true,
+        "nginx": {
+          "maxMiB": 20,
+          "timeoutSeconds": 90
+        },
+        "multipart": [
+          19199599,
+          19199519
+        ],
+        "inputMiB": [
+          3.76,
+          9.59
+        ],
+        "finishMs": 6190,
+        "authorizedRanges": 8,
+        "deniedRanges": 8,
+        "deletedVideos": 2,
+        "app": {
+          "highMiB": 192,
+          "limitMiB": 256,
+          "memoryPeakMiB": 192.25,
+          "tasksPeak": 19,
+          "events": {
+            "low": 0,
+            "high": 164,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0
+          }
+        }
+      }
+    }
+  },
+  "authentication": {
+    "before": {
+      "time": "2026-12-15T09:05:00.842Z",
+      "actualAccount": false,
+      "report": [
+        {
+          "mode": "login",
+          "appStatus": 303,
+          "brokerStatus": 302,
+          "host": "accounts.google.com",
+          "route": "/o/oauth2/v2/auth",
+          "googleStatus": 302,
+          "nextPath": "/v3/signin/identifier"
+        },
+        {
+          "mode": "remember",
+          "appStatus": 303,
+          "brokerStatus": 200,
+          "choice": "8h or 30d"
+        },
+        {
+          "mode": "passive",
+          "appStatus": 303,
+          "brokerStatus": 303,
+          "host": "mock-interview.43-200-27-67.sslip.io",
+          "route": "/auth/google/callback",
+          "noSession": true
+        }
+      ]
+    },
+    "after": {
+      "time": "2026-12-15T09:49:26.248Z",
+      "actualAccount": false,
+      "report": [
+        {
+          "mode": "login",
+          "appStatus": 303,
+          "brokerStatus": 302,
+          "host": "accounts.google.com",
+          "route": "/o/oauth2/v2/auth",
+          "googleStatus": 302,
+          "nextPath": "/v3/signin/identifier"
+        },
+        {
+          "mode": "remember",
+          "appStatus": 303,
+          "brokerStatus": 200,
+          "choice": "8h or 30d"
+        },
+        {
+          "mode": "passive",
+          "appStatus": 303,
+          "brokerStatus": 303,
+          "host": "mock-interview.43-200-27-67.sslip.io",
+          "route": "/auth/google/callback",
+          "noSession": true
+        }
+      ]
+    },
+    "browser": {
+      "browser": "159.0.8154.59",
+      "pages": [
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "passive": true,
+          "returned": true,
+          "loginLinks": 2,
+          "overflow": false,
+          "devLogin": false,
+          "errors": 0
+        },
+        {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "passive": true,
+          "returned": true,
+          "loginLinks": 2,
+          "overflow": false,
+          "devLogin": false,
+          "errors": 0
+        }
+      ]
+    }
+  },
+  "backup": {
+    "at": "2026-12-15T09:46:05.354650+00:00",
+    "previous": "qa10-20261214-r1",
+    "sha": "f173c91a863578143ffb5f650769fc375f7b9d7b",
+    "checkIntegrity": true,
+    "foreignKeys": true,
+    "rowCountsVerified": 11,
+    "bank": true,
+    "oldFiles": 24,
+    "vendorFiles": 7,
+    "settingsMatch": true,
+    "privateMode": true,
+    "unchanged": true
+  },
+  "stage": {
+    "at": "2026-12-15T09:47:50.116531+00:00",
+    "release": "qa-20261215-f173c91",
+    "sha": "f173c91a863578143ffb5f650769fc375f7b9d7b",
+    "files": 38,
+    "dependencyFiles": 7,
+    "activeUnchanged": true,
+    "smoke": {
+      "health": true,
+      "isolated": true,
+      "recordStatus": 401,
+      "portalRedirect": 303,
+      "realFFmpeg": true,
+      "videoSeconds": 17.4,
+      "audioSeconds": 17.28,
+      "db": ":memory:"
+    }
+  },
+  "cutover": {
+    "at": "2026-12-15T09:49:08.724000+00:00",
+    "sha": "f173c91a863578143ffb5f650769fc375f7b9d7b",
+    "previous": "qa10-20261214-r1",
+    "release": "qa-20261215-f173c91",
+    "window": {
+      "noOutstandingJobs": true,
+      "noActiveAnswer": true,
+      "noRecentUploads": true,
+      "noOpenConnections": true
+    },
+    "verifiedBackup": true,
+    "unit": "mock-interview.service",
+    "checks": {
+      "health": 200,
+      "model": "gpt-6-luna",
+      "authorizedOnly": 401,
+      "activeProcessMatch": true,
+      "portal": true,
+      "publicFiles": 15,
+      "unchangedScope": true
+    },
+    "stopThroughChecksMs": 724,
+    "active": true,
+    "backupsActive": true,
+    "rolledBack": false,
+    "configOnlyModel": true,
+    "completed": "2026-12-15T09:49:09.564897+00:00"
+  },
+  "after": {
+    "at": "2026-12-15T09:50:43.268879+00:00",
+    "release": "qa-20261215-f173c91",
+    "commit": "f173c91a863578143ffb5f650769fc375f7b9d7b",
+    "manifestMatch": true,
+    "codeFiles": 38,
+    "dependencies": 7,
+    "onlyModelChanged": true,
+    "backupVerified": true,
+    "previousIntact": true,
+    "bank": {
+      "questions": 63,
+      "groups": 6,
+      "candidates": 18,
+      "questionMatch": true,
+      "candidateMatch": true,
+      "initialized": true
+    },
+    "integrity": true,
+    "foreignKeys": true,
+    "priorInterviewRowsUnchanged": true,
+    "priorAudioReferencesAndSizes": true,
+    "priorAccountRoles": true,
+    "checks": {
+      "health": 200,
+      "model": "gpt-6-luna",
+      "authorizedOnly": 401,
+      "activeProcessMatch": true,
+      "portal": true,
+      "publicFiles": 15,
+      "unchangedScope": true
+    },
+    "backupTimer": "active",
+    "unit": {
+      "ActiveState": "active",
+      "Result": "success",
+      "NRestarts": "0",
+      "MemoryPeak": "51392512",
+      "MemoryCurrent": "51351552",
+      "MemoryHigh": "201326592",
+      "MemoryMax": "268435456",
+      "TasksCurrent": "11",
+      "TasksMax": "64"
+    }
+  },
+  "publicCheck": {
+    "origin": "https://mock-interview.43-200-27-67.sslip.io",
+    "started": "2026-12-15T09:49:22.432Z",
+    "finished": "2026-12-15T09:49:22.670Z",
+    "sha": "f173c91a863578143ffb5f650769fc375f7b9d7b",
+    "deployedCodeProven": false,
+    "scope": "Public entry files and selected status flags only. No provider calls or private routes.",
+    "visionBundleFromLock": "1.3.0",
+    "expectedModel": "gpt-6-luna",
+    "checks": {
+      "healthy": true,
+      "noStore": true,
+      "production": true,
+      "media": true,
+      "scope": true,
+      "bank": true,
+      "policy": true,
+      "googleConfigured": true,
+      "aiConfigured": true,
+      "voiceConfigured": true,
+      "selfMedia": true
+    },
+    "apiStatus": {
+      "extra": [],
+      "missing": [],
+      "matches": true,
+      "dongseol": true
+    },
+    "fingerprints": {
+      "/": {
+        "sha256": "4689552974872215e9ff62b303be0c0bae752443cd7822f5963c4dc369bb9185",
+        "gitSha256": "4689552974872215e9ff62b303be0c0bae752443cd7822f5963c4dc369bb9185",
+        "bytes": 388,
+        "exact": true,
+        "selfMedia": true
+      },
+      "/app.js": {
+        "sha256": "826553f82f5d8014552d0b363508cd0860ed9f368e003570263d97e7ae620ffc",
+        "gitSha256": "826553f82f5d8014552d0b363508cd0860ed9f368e003570263d97e7ae620ffc",
+        "bytes": 35862,
+        "exact": true
+      },
+      "/style.css": {
+        "sha256": "de22a1fab7b246e8848588eef840665c3d8baa47b162687bb818b439aaa37dd1",
+        "gitSha256": "de22a1fab7b246e8848588eef840665c3d8baa47b162687bb818b439aaa37dd1",
+        "bytes": 23482,
+        "exact": true
+      },
+      "/practice-ui.js": {
+        "sha256": "382ef040b6ad1c78a35170d0ce9af7f7670e48886ee87fb0b44460db2709fc03",
+        "gitSha256": "382ef040b6ad1c78a35170d0ce9af7f7670e48886ee87fb0b44460db2709fc03",
+        "bytes": 29593,
+        "exact": true
+      },
+      "/speech-analysis.js": {
+        "sha256": "d6ce0b0dab10ec79d33f33b98eba4c72f19d6da8c784e66450bf5f04ef48a932",
+        "gitSha256": "d6ce0b0dab10ec79d33f33b98eba4c72f19d6da8c784e66450bf5f04ef48a932",
+        "bytes": 5486,
+        "exact": true
+      },
+      "/video-capture.js": {
+        "sha256": "54bb34bed2e2d3e1a2b5e0ff79ab5758adf4010bcdc0f87d96f3d302b47d4453",
+        "gitSha256": "54bb34bed2e2d3e1a2b5e0ff79ab5758adf4010bcdc0f87d96f3d302b47d4453",
+        "bytes": 13275,
+        "exact": true
+      },
+      "/models/selfie_segmenter.tflite": {
+        "sha256": "191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b",
+        "gitSha256": "191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b",
+        "bytes": 249537,
+        "exact": true
+      },
+      "/navigation.js": {
+        "sha256": "7b57b89723c0cf6803b22869a569a21483754f4354180bc257a185f5e7577d3e",
+        "gitSha256": "7b57b89723c0cf6803b22869a569a21483754f4354180bc257a185f5e7577d3e",
+        "bytes": 2749,
+        "exact": true
+      },
+      "/admin.js": {
+        "sha256": "7ae2511e1cd4c1723ee68a809adb90b2a947ecda2c631f74ba40383b768efd21",
+        "gitSha256": "7ae2511e1cd4c1723ee68a809adb90b2a947ecda2c631f74ba40383b768efd21",
+        "bytes": 13138,
+        "exact": true
+      },
+      "/records.js": {
+        "sha256": "97d8f56344f7d72ecb17896b69794bd8f9fccd29b954adb1fa50410c20091151",
+        "gitSha256": "97d8f56344f7d72ecb17896b69794bd8f9fccd29b954adb1fa50410c20091151",
+        "bytes": 12176,
+        "exact": true
+      },
+      "/review.js": {
+        "sha256": "06dd5fce2ae53c8370e5b37702b14d64a590a54664fd0c2c057ac8536d50f779",
+        "gitSha256": "06dd5fce2ae53c8370e5b37702b14d64a590a54664fd0c2c057ac8536d50f779",
+        "bytes": 14721,
+        "exact": true
+      },
+      "/setup.js": {
+        "sha256": "4732ae480ccd9df892ecc15b10e7438dd535c011648516e21d0df938469d2bcf",
+        "gitSha256": "4732ae480ccd9df892ecc15b10e7438dd535c011648516e21d0df938469d2bcf",
+        "bytes": 10037,
+        "exact": true
+      },
+      "/ui.js": {
+        "sha256": "2f51c678ca4a8ce94079d63c8f406ba89653911d4e585578a12a78bd30b31120",
+        "gitSha256": "2f51c678ca4a8ce94079d63c8f406ba89653911d4e585578a12a78bd30b31120",
+        "bytes": 5939,
+        "exact": true
+      },
+      "/chunk-queue.js": {
+        "sha256": "7d1f10eca8bf30e326255f945bd7a7939d222e0f813c388245a0ce0d5432e248",
+        "gitSha256": "7d1f10eca8bf30e326255f945bd7a7939d222e0f813c388245a0ce0d5432e248",
+        "bytes": 2837,
+        "exact": true
+      },
+      "/input-meter.js": {
+        "sha256": "24bd791672fad653ea0bf4b518f47febff15cc08f61c58cbe3ef094b53a77d68",
+        "gitSha256": "24bd791672fad653ea0bf4b518f47febff15cc08f61c58cbe3ef094b53a77d68",
+        "bytes": 4214,
+        "exact": true
+      },
+      "/vendor/vision_bundle.mjs": {
+        "sha256": "3fafd86d571630b39ca04db9b4c86e78b08cee5aade8896f67e6adc806c058f6",
+        "gitSha256": "3fafd86d571630b39ca04db9b4c86e78b08cee5aade8896f67e6adc806c058f6",
+        "bytes": 155808,
+        "exact": true
+      }
+    },
+    "exactPublicMatch": true
+  },
+  "verifiedServerFiles": {
+    "THIRD_PARTY.md": "887f14c005f40f07db44e8b4e09051ec171e9b9c344bc0470f6c76b446b0a823",
+    "audio-processing.mjs": "3fb28ff41d0ffd62f15bce7eb1f249471af1d7227a74a5b08f4a464a4d306af5",
+    "domain.mjs": "afd6cd89e89ac78e0e21d3e3d67bd5d30286a32fa258e51ee9790ef3e322b4c3",
+    "dongseol.mjs": "3ea1dd4c84e335e852aa416b0f7905d503c5995a3d3e52f692fb8fe463a6cd47",
+    "evaluation.mjs": "7382d63b801b93a0c5308c4a59c95a146c749605557657f520b90386e2cca6e1",
+    "google-auth.mjs": "8b782396ec3e76d9d251af914b232bce753eb4ff3b27afebeef79780caa51e73",
+    "grounded-evaluation.mjs": "a57fc96470ed17995c1e7f32dc1456729d6e272cbc9d03ceee0d5aa74112e5b4",
+    "model-policy.mjs": "6b2b6ac025225db8ac67f1a853055157d628b579273d47fdec39f22736e946e1",
+    "object-store.mjs": "ecbfa7ebd335d195780da6727b1d78b38960d8f13bdb019ea431a960963d7d4e",
+    "package-lock.json": "4bd7bd12e75f30cfbd21e756a7d922e3179eb6ec40f74150a50790e13b591b39",
+    "package.json": "b7cabea674d0ce7151ad15e6a52bf50fc4cb1c9162b722edd600919e96feb86f",
+    "policy.mjs": "67381c0caf9f36ae788c2c0d2c3052cde035a7b04e3bf20c31bcaf486cd41e2e",
+    "practice.mjs": "813944e31d54c45076f9839c2a4dbee592c69ea8863c928d7e412201589de7b8",
+    "provider.mjs": "3dfcf90ffba2bf1502c76f2d903f0134a0d89fcccde56a77e42e6af84ecdbc4b",
+    "public/admin.js": "7ae2511e1cd4c1723ee68a809adb90b2a947ecda2c631f74ba40383b768efd21",
+    "public/app.js": "826553f82f5d8014552d0b363508cd0860ed9f368e003570263d97e7ae620ffc",
+    "public/chunk-queue.js": "7d1f10eca8bf30e326255f945bd7a7939d222e0f813c388245a0ce0d5432e248",
+    "public/index.html": "4689552974872215e9ff62b303be0c0bae752443cd7822f5963c4dc369bb9185",
+    "public/input-meter.js": "24bd791672fad653ea0bf4b518f47febff15cc08f61c58cbe3ef094b53a77d68",
+    "public/models/LICENSE-Apache-2.0.txt": "8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8",
+    "public/models/selfie_segmenter.tflite": "191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b",
+    "public/navigation.js": "7b57b89723c0cf6803b22869a569a21483754f4354180bc257a185f5e7577d3e",
+    "public/practice-ui.js": "382ef040b6ad1c78a35170d0ce9af7f7670e48886ee87fb0b44460db2709fc03",
+    "public/records.js": "97d8f56344f7d72ecb17896b69794bd8f9fccd29b954adb1fa50410c20091151",
+    "public/review.js": "06dd5fce2ae53c8370e5b37702b14d64a590a54664fd0c2c057ac8536d50f779",
+    "public/setup.js": "4732ae480ccd9df892ecc15b10e7438dd535c011648516e21d0df938469d2bcf",
+    "public/speech-analysis.js": "d6ce0b0dab10ec79d33f33b98eba4c72f19d6da8c784e66450bf5f04ef48a932",
+    "public/style.css": "de22a1fab7b246e8848588eef840665c3d8baa47b162687bb818b439aaa37dd1",
+    "public/ui.js": "2f51c678ca4a8ce94079d63c8f406ba89653911d4e585578a12a78bd30b31120",
+    "public/video-capture.js": "54bb34bed2e2d3e1a2b5e0ff79ab5758adf4010bcdc0f87d96f3d302b47d4453",
+    "question-bank.mjs": "b6dcb1e61073d14aec62ba128b59ac45c2f7b2da6e62a33cef976700eb413c7e",
+    "question-guides.mjs": "a3f4960263ef26c730a112671a40cb69d1efc56fc653abcca7c81dbf7647f1d5",
+    "rubric.mjs": "003c78d51e70534acf1a9b2c7acf756af18ad24dc824b04bc28eab7eb51ecafe",
+    "scripts/backup.mjs": "283da57677fe5d2c64bf17151c58a682edd4d4d4c318f77b4db77f993fe8d93f",
+    "server.mjs": "ee39e2710931c2490c8a4c42dc0fac84edb9adea306152a46d0ce9c27ecf48f7",
+    "video-processing.mjs": "a81d36cea50962c7bc6caf387daeede49f5d09be3e28160531cec448f3dc4812",
+    "video.mjs": "97035fefbdf505e54763e7f021ec1a5f5a66b5465829724b99f848669a2e09e1",
+    "voice.mjs": "1c1346923eefcb7c41f640aa0d4a1d7dd649e400e79cce43bda9af1f68122f77"
+  },
+  "verifiedDependencyFiles": {
+    "node_modules/@mediapipe/tasks-vision/package.json": "310a51cd93d19f9445df3b2775a1eab9038f8760a9fcb8e59aae5fb5c1d74703",
+    "node_modules/@mediapipe/tasks-vision/vision_bundle.js": "e599788a4d752a7f2e8bd99c9075415e496a41a2af35af7a6e5542e07c2ba662",
+    "node_modules/@mediapipe/tasks-vision/vision_bundle.mjs": "3fafd86d571630b39ca04db9b4c86e78b08cee5aade8896f67e6adc806c058f6",
+    "node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.js": "63ccda62678e13d5070d638e067406717c299a6e72936979d7c6efc4ae9c272d",
+    "node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm": "c17c385bfc0000852dacf350f92c19a0e4bc353c2e17d96a866259bc9f68fe8e",
+    "node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.js": "60f92fa181c2f69b390936f1ecc8951279ecfb77758fe523be4963b600b11bb7",
+    "node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.wasm": "d3c2e60a107080fe70d88992e7e688f26c4c549d7114ade2a72911957040a747"
+  },
+  "deferred": [
+    "Physical devices",
+    "Human sign-in and remember-duration verification",
+    "Independent educator scoring",
+    "Multi-speaker speech accuracy",
+    "Additional live providers and models",
+    "Operational concurrency beyond the synthetic scope"
+  ]
+}
