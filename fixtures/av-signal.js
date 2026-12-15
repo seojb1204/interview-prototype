@@ -20,6 +20,8 @@ export function installSignal() {
     const stream = new MediaStream(audio.stream.getAudioTracks());
     let canvas, ctx, nextFrame = 0, frameCount = 0;
     const settings = options.video;
+    const stats = window.qaSource = { frames:0,pulses:0,worstGapMs:0 };
+    let previous,lit = false;
     if (settings) {
       canvas = document.createElement('canvas');
       canvas.width = settings.width?.ideal || 640;
@@ -38,6 +40,11 @@ export function installSignal() {
         const phase = now - start;
         const on = phase >= 0 && phase % 1 < .24;
         const w = canvas.width,h = canvas.height;
+        stats.frames++;
+        if (!lit && on) stats.pulses++;
+        if (previous !== undefined) stats.worstGapMs = Math.max(stats.worstGapMs,Math.round((now-previous)*1000));
+        lit = on;
+        previous = now;
         ctx.fillStyle = on ? '#edf6f9' : '#122738';
         ctx.fillRect(0,0,w,h);
         // Distinct lateral colour blocks reveal rotation, mirroring and
