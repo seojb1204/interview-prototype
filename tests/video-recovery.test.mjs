@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -8,6 +8,7 @@ import { Store } from '../domain.mjs';
 import { beginVoice, discardVoice, prepareTurn } from '../practice.mjs';
 import { LocalObjects } from '../object-store.mjs';
 import { VideoUploads } from '../video.mjs';
+import { VoiceSessions } from '../voice.mjs';
 
 async function setup(t, ffmpeg) {
   const root = await mkdtemp(path.join(tmpdir(), 'myinterview-recovery-'));
@@ -92,6 +93,113 @@ test('영상 전송 중 녹음을 버리면 늦은 완료가 영상을 복원하
   assert.equal(store.get(id).turns[0].video, undefined);
   assert.deepEqual(await readdir(path.join(root, 'objects')), []);
   assert.deepEqual(await readdir(path.join(root, 'staging')), []);
+});
+
+test('한 시간 동안 중단된 임시 파일만 정리하며 현재 작업·저장 영상과 일반 파일은 그대로 둔다',async t => {
+  const { root,videos,begin,chunk } = await setup(t);
+  const { uploadId } = await begin();
+  await chunk(uploadId);
+  const stale = Date.now() - 3660_000;
+  const staging = path.join(root,'staging');
+  const orphan = crypto.randomUUID();
+  const recent = crypto.randomUUID();
+  const expired = [orphan,orphan + '.mux'];
+  for (const file of [...expired,'notice.txt',recent]) {
+    const location = path.join(staging,file);
+    await writeFile(location,'synthetic');
+    if (file !== recent) await utimes(location,stale/1000,stale/1000);
+  }
+  const active = videos.uploads.get(uploadId);
+  active.at = stale;
+  active.saving = Promise.resolve();
+  const a = videos.sweep();
+  assert.equal(videos.sweep(),a);
+  await a;
+  assert.equal(videos.uploads.size,1);
+  assert.deepEqual((await readdir(staging)).sort(),[uploadId,recent,'notice.txt'].sort());
+  active.saving = null;
+  await videos.sweep();
+  assert.equal(videos.uploads.size,0);
+  assert.deepEqual((await readdir(staging)).sort(),[recent,'notice.txt'].sort());
+});
+
+async function previousTake(t) {
+  const h = await setup(t);
+  const { store,user,id,turnId,begin,chunk,finish,body } = h;
+  const i = store.get(id);
+  i.settings.practice.reviewTranscript = true;
+  store.save(i);
+  let calls = 0;
+  const voice = new VoiceSessions(store,{ transcribe:async () => '인식문 ' + ++calls });
+  const { uploadId } = await begin();
+  await chunk(uploadId);
+  await finish(uploadId);
+  const audio = attemptId => voice.receive(user,id,turnId,attemptId,0,'audio/webm',Buffer.from('audio'));
+  audio(body.attemptId);
+  const recognize = attemptId => voice.finish(user,id,{turnId,attemptId,parts:1});
+  const reviewed = await recognize(body.attemptId);
+  assert.equal(reviewed.turns[0].voice.status,'review');
+  const { voice:{ id:attempt } } = beginVoice(store,user,id,{turnId,version:1}).turns[0];
+  audio(attempt);
+  return { ...h,recognize,attempt,initial:uploadId,count:() => calls };
+}
+
+test('재녹음에 이전 영상이 잘못 붙지 않고 음성만 재제출 시 같은 시도에서만 이전 영상을 삭제한다',async t => {
+  const { videos,store,user,id,turnId,attempt,initial,body,objects,recognize,count } = await previousTake(t);
+  await assert.rejects(recognize(attempt),/이전 녹화/);
+  await assert.rejects(videos.removePrevious(user,id,turnId,body.attemptId),{status:409});
+  assert.equal(count(),1);
+  assert.equal(store.get(id).turns[0].video.key,initial);
+  await videos.removePrevious(user,id,turnId,attempt);
+  await videos.removePrevious(user,id,turnId,attempt);
+  const reviewed = await recognize(attempt);
+  assert.equal(reviewed.turns[0].draft,'인식문 2');
+  assert.equal(reviewed.turns[0].video.deleted,true);
+  await assert.rejects(objects.get(initial),{status:404});
+});
+
+test('이전 영상 삭제 장애 시 연결을 보존하고 같은 재녹화 요청으로 교체한다',async t => {
+  const { videos,store,user,id,turnId,attempt,initial,body,objects,begin,chunk,finish,root,recognize } = await previousTake(t);
+  const { uploadId } = await begin({...body,attemptId:attempt});
+  await chunk(uploadId,'new');
+  assert.throws(() => videos.assertSettled(id,attempt),{status:409});
+  const remove = objects.delete.bind(objects);
+  objects.delete = async key => {
+    if (key === initial) throw Error('could not delete previous');
+    return remove(key);
+  };
+  await assert.rejects(finish(uploadId),/previous/);
+  assert.equal(store.get(id).turns[0].video.key,initial);
+  assert.deepEqual(await readdir(path.join(root,'objects')),[initial]);
+  objects.delete = remove;
+  await finish(uploadId);
+  await assert.rejects(videos.removePrevious(user,id,turnId,attempt),{status:409});
+  videos.assertSettled(id,attempt);
+  await recognize(attempt);
+  assert.equal(store.get(id).turns[0].video.key,uploadId);
+  assert.deepEqual(await readdir(path.join(root,'objects')),[uploadId]);
+  await videos.sweep();
+  assert.deepEqual(await readdir(path.join(root,'objects')),[uploadId]);
+});
+
+test('음성과 영상을 버리는 도중 제출·새 영상 시작을 막고 정리 실패를 재시도한다',async t => {
+  const { videos,begin,chunk,finish,objects,id,body,user,store } = await setup(t);
+  const { uploadId } = await begin();
+  await chunk(uploadId);
+  await finish(uploadId);
+  const remove = objects.delete.bind(objects);
+  const wait = Promise.withResolvers();
+  objects.delete = async () => wait.promise;
+  const clearing = videos.discard(user,id,body.attemptId);
+  assert.throws(() => videos.assertSettled(id,body.attemptId),{status:409});
+  await assert.rejects(begin(),{status:409});
+  wait.reject(Error('temporary'));
+  await assert.rejects(clearing,/temporary/);
+  assert.equal(store.get(id).turns[0].video.key,uploadId);
+  objects.delete = remove;
+  await videos.discard(user,id,body.attemptId);
+  videos.assertSettled(id,body.attemptId);
+  assert.equal(store.get(id).turns[0].video,undefined);
 });
 
 const ffmpeg = process.env.FFMPEG_PATH;

@@ -10,7 +10,7 @@ import { createProvider, Jobs } from './provider.mjs';
 import { POLICY } from './policy.mjs';
 import { AIRLINES, BANK_VERSION } from './question-bank.mjs';
 import { verifyGoogleToken, googleJson } from './google-auth.mjs';
-import {prepareTurn,beginVoice,discardVoice,expireTurn,writable} from './practice.mjs';
+import {prepareTurn,beginVoice,canDiscardVoice,discardVoice,expireTurn,writable} from './practice.mjs';
 import {VoiceSessions} from './voice.mjs';
 import {LocalObjects,S3Objects,byteRange} from './object-store.mjs';
 import {VideoUploads} from './video.mjs';
@@ -90,6 +90,12 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
   const videos = objects ? new VideoUploads(store, objects, staging, env.FFMPEG_PATH) : null;
   const releaseUnusedAudio = setInterval(() => voice.sweep(), 60_000);
   releaseUnusedAudio.unref();
+  // Same one-hour inactivity cutoff as begin(). Clean staging even if
+  // nobody else records this afternoon. This never scans saved objects.
+  const releaseStaging = videos && setInterval(() => {
+    videos.sweep().catch(() => console.warn('임시 영상 정리를 다음 주기에 다시 시도합니다.'));
+  },15 * 60_000);
+  releaseStaging?.unref();
   store.professorScope=env.PROFESSOR_SCOPE==='all-new'?'all-new':'assigned';
   const secure=urlOrigin.protocol==='https:'?'; Secure':'';
   if(dev)for(const [id,name,role] of [['student-a','김하늘','student'],['student-b','이서윤','student'],['professor','박교수','professor'],['admin','관리자','admin']])store.addUser('dev-'+id,id+'@example.test',name,role);
@@ -164,7 +170,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       res.actor=actor;
       res.student=actor.role==='student';
       if(method!=='GET') {sameOrigin(req);requireThat(req.headers['x-csrf-token']===s.csrf,403,'요청 확인 토큰이 잘못되었습니다. 페이지를 다시 여세요.');}
-      if(p==='/api/me' && method==='GET')return send(res,200,{user:actor,csrf:s.csrf,link:store.link(actor.id),professor:store.user(store.link(actor.id)?.professor||'')?.name});
+      if(p==='/api/me' && method==='GET')return send(res,200,{user:actor,serverNow:Date.now(),csrf:s.csrf,link:store.link(actor.id),professor:store.user(store.link(actor.id)?.professor||'')?.name});
       if(p==='/api/logout' && method==='POST'){store.db.prepare('DELETE FROM sessions WHERE hash=?').run(s.hash);return send(res,200,{ok:true},{'Set-Cookie':`sid=; HttpOnly; SameSite=Lax; Path=/${secure}; Max-Age=0`});}
       if(p==='/api/questions' && method==='GET')return send(res,200,store.questions().filter(q=>actor.role!=='student'||!q.metadata));
       if(p==='/api/consent' && method==='POST'){store.consent(actor,(await json(req)).granted);return send(res,200,{ok:true});}
@@ -215,12 +221,29 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
           } else await videos.cancel(actor,id,b.uploadId);
           return send(res,200,{ok:true});
         }
-        if(action==='video-delete')return send(res,200,await videos.remove(actor,id,b.turnId));
+        if (action === 'video-delete') {
+          if (Object.hasOwn(b,'replaceForAttempt')) {
+            await videos.removePrevious(actor,id,b.turnId,b.replaceForAttempt);
+            return send(res,200,{ ok:true });
+          }
+          return send(res,200,await videos.remove(actor,id,b.turnId));
+        }
         if(action==='prepare')return send(res,200,{interview:prepareTurn(store,actor,id,b.turnId),serverNow:Date.now()});
         if(action==='voice-progress') return send(res,200,voice.progress(actor,id,b));
         if(action==='voice-begin')return send(res,200,beginVoice(store,actor,id,b));
-        if(action==='voice-discard'){const i=discardVoice(store,actor,id,b);voice.buffers.delete(b.attemptId);if(videos)await videos.discard(actor,id,b.attemptId);return send(res,200,store.get(id));}
-        if(action==='voice-finish')return send(res,200,await voice.finish(actor,id,b));
+        if (action === 'voice-discard') {
+          canDiscardVoice(store,actor,id,b);
+          // Keep the turn locked if storage is temporarily unavailable.
+          if (videos) await videos.discard(actor,id,b.attemptId);
+          const latest = discardVoice(store,actor,id,b);
+          voice.buffers.delete(b.attemptId);
+          return send(res,200,latest);
+        }
+        if (action === 'voice-finish') {
+          store.own(actor,id);
+          videos?.assertSettled(id,b.attemptId);
+          return send(res,200,await voice.finish(actor,id,b));
+        }
         if(action==='expire')return send(res,200,expireTurn(store,actor,id,b.turnId));
         if(action==='draft')return send(res,200,store.draft(actor,id,b));
         if(action==='answer')return send(res,200,store.answer(actor,id,b));
@@ -301,7 +324,9 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
   });
   return {server,store,jobs,origin,close:async()=>{
     clearInterval(releaseUnusedAudio);
+    clearInterval(releaseStaging);
     await new Promise(resolve => server.close(resolve));
+    await videos?.cleaning?.catch(() => {});
     voice.buffers.clear();
     store.db.close();
     if (sandbox) {

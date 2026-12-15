@@ -106,6 +106,7 @@ details:not(.card)+details {margin-top:10px}
   box-shadow:0 8px 36px #0002;
   max-width:min(32rem,calc(100% - 36px));
   z-index:50;
+  pointer-events:none;
   white-space:pre-wrap;
   pointer-events:none;
 }
@@ -335,14 +336,16 @@ button.stop:hover {background:#871c1f}
 .timed:is(.capturing,.recovering) #voice-help,
 .timed:is(.capturing,.recovering) .skip,
 .timed.capturing #text-answer,
-.timed.recovering .voice-panel:not(:has([data-action="voice-redo"]:not([hidden]))) {display:none}
-.timed.recovering .voice-panel {display:block;padding-block:4px}
+.timed.recovering .voice-panel {display:none}
 .timed.recovering .retry-actions {margin-block:12px}
 .retry-actions:has(button:not([hidden])) {margin:12px 0}
 #text-answer {border-block:1px solid var(--line);padding:6px 0}
 #text-answer[open] {padding-bottom:20px}
 #text-answer .actions {justify-content:flex-end}
 #answer-text {min-height:130px;scroll-margin-top:75px}
+#draft-conflict .answer {max-height:11em;overflow:auto;background:white;margin:6px 0}
+#draft-conflict p {margin-block:8px}
+#text-answer #draft-conflict .actions {justify-content:flex-start}
 .skip {padding-top:10px}
 @media (max-width:1060px) {
   .voice-panel:has(.camera-settings) {grid-template-columns:minmax(0,1fr);gap:12px}

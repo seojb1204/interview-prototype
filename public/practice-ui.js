@@ -81,6 +81,7 @@ export class PracticeUI {
       <div class="actions retry-actions">
         ${btn('다시 시도','voice-retry','primary','hidden')}
         ${btn('영상 제외하고 제출','voice-only','','hidden')}
+        ${btn('다시 녹음','voice-replace','','hidden')}
         ${btn('녹음 버리고 텍스트로 답변','voice-discard','','hidden')}
         ${btn('처리 상태 확인','timer-refresh','','hidden')}
       </div>
@@ -173,6 +174,16 @@ export class PracticeUI {
       if (!this.isCurrent(generation)) return;
       const turn = next(response.interview);
       if (!turn || turn.id !== this.turn || !turn.clock) throw Error('질문이 변경되었습니다. 상태를 확인해 주세요.');
+      const local = next(this.h.get());
+      if (turn.draftVersion !== local.draftVersion || turn.voice?.id !== local.voice?.id) {
+        const field = $('#answer-text');
+        if (field && field.value.trim() !== local.draft) {
+          this.changedElsewhere = true;
+          throw Error('다른 창에서 진행 상황이 변경되었습니다. 이 창의 글을 복사한 후 처리 상태를 확인하세요.');
+        }
+        this.h.set(response.interview);
+        return this.h.render();
+      }
       this.h.set(response.interview);
       this.clock = turn.clock;
       this.receivedAt = performance.now();
@@ -220,6 +231,16 @@ export class PracticeUI {
     this.pending = null;
     this.h.set(latest);
     this.h.render();
+  }
+
+  // On some devices performance.now() does not advance during sleep.
+  // Reuse the session check on resume without reloading an unposted draft.
+  correctClock(now,started) {
+    if (!this.mounted || !this.clock || !Number.isFinite(now) || started < this.receivedAt) return;
+    this.receivedAt = performance.now();
+    this.latency = Math.min(1000,(this.receivedAt-started)/2);
+    this.serverNow = now;
+    this.tick();
   }
 
   elapsed() { return performance.now() - this.receivedAt; }
@@ -288,7 +309,8 @@ export class PracticeUI {
     display('voice-start',idle && !this.starting,available && !this.checking);
     display('voice-cancel-start',!!this.waitingDevice);
     display('voice-stop',this.recording);
-    display('voice-redo',can && (this.recording || (ready && !p.remote && !p.discarding)));
+    display('voice-redo',can && this.recording);
+    display('voice-replace',can && ready && !p.remote && !p.discarding);
     display('voice-retry',ready && (!p.remote || p.remoteParts) && !p.discarding);
     display('voice-only',ready && p.video && !p.videoSaved && !p.discarding && p.canOmit);
     display('voice-discard',ready && !p.busy);
@@ -446,9 +468,12 @@ export class PracticeUI {
 
   async start() {
     if (this.locked || this.checking || this.pending || !this.canAnswer()) return;
-    if ($('#answer-text').value.trim() &&
-        !confirm('인식이 끝나면 현재 초안을 새 인식문으로 바꿉니다. 녹음을 시작할까요?')) return;
     const i = this.h.get(), generation = this.generation;
+    const hasVideo = Boolean(next(i).video?.available);
+    if (hasVideo || $('#answer-text').value.trim()) {
+      const warning = hasVideo ? '새 녹음을 전송하면 이 질문의 이전 영상이 삭제됩니다. ' : '';
+      if (!confirm(warning + '인식이 끝나면 현재 초안을 새 인식문으로 바꿉니다. 녹음을 시작할까요?')) return;
+    }
     const useVideo = i.settings.practice.video && !$('#skip-camera').checked;
     this.invalidStart = false;
     this.starting = true;
@@ -473,7 +498,7 @@ export class PracticeUI {
       if (!this.isCurrent(generation)) throw Error('질문이 변경되었습니다.');
       this.h.set(updated);
       const attempt = next(updated).voice.id;
-      const p = this.pending = { interview:i.id,turn:this.turn,attempt,video:useVideo,version:next(updated).draftVersion };
+      const p = this.pending = { interview:i.id,turn:this.turn,attempt,video:useVideo,hasVideo,version:next(updated).draftVersion };
       check();
       if (useVideo) await this.video.start(updated,this.turn,attempt);
       check();
@@ -597,6 +622,11 @@ export class PracticeUI {
           throw error;
         }
       }
+      if (p.hasVideo && !p.video) {
+        this.message('이전 녹화 영상을 정리하고 있습니다.');
+        await this.h.api(url + '/video-delete',{ turnId:p.turn,replaceForAttempt:p.attempt });
+        p.hasVideo = false;
+      }
       this.message('음성을 인식하고 답변을 저장하고 있습니다.');
       const saved = await this.h.api(url + '/voice-finish',{ ...ids,parts });
       await this.accept(p,saved);
@@ -654,7 +684,11 @@ export class PracticeUI {
   async action(name) {
     if (!this.mounted) return;
     if (name === 'timer-retry') return this.retryTimer();
-    if (name === 'timer-refresh') return this.refresh();
+    if (name === 'timer-refresh') {
+      if ($('#answer-text')?.value.trim() !== next(this.h.get())?.draft &&
+          !confirm('이 창의 글을 버리고 서버에 저장된 진행 상황을 불러올까요?')) return;
+      return this.refresh();
+    }
     if (name === 'camera-preview') { void this.preview(); return; }
     if (name === 'camera-close') return this.closePreview();
     if (name === 'voice-cancel-start') return this.cancelStart();
@@ -666,7 +700,8 @@ export class PracticeUI {
     if (name === 'voice-retry') return this.finish(true);
     if (name === 'voice-only') return this.finish(true,true);
     if (name === 'voice-discard') return this.discard();
-    if (name === 'voice-redo') {
+    if (name === 'voice-replace' || name === 'voice-redo') {
+      if (name === 'voice-replace' && !confirm('이 녹음과 연결된 영상을 버리고 남은 시간에 다시 녹음할까요?')) return;
       void (this.recording ? this.stop({ redo:true }) : this.discard(true))
         .catch(error => this.message(error.message));
     }

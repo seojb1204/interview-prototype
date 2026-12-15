@@ -87,12 +87,15 @@ function endExpiredSession() {
 
 async function verifySession() {
   if (!me || navigating) return;
-  const active = me;
+  const active = me, started = performance.now();
   try {
     const latest = await api('/api/me');
     if (me !== active) return;
     if (latest.user.id !== active.user.id || latest.user.role !== active.user.role) endExpiredSession();
-    else me = latest;
+    else {
+      me = latest;
+      practice.correctClock(latest.serverNow,started);
+    }
   } catch {
     // The API closes an expired session. A transient network failure must
     // leave unsent recordings and drafts in this tab.
@@ -149,6 +152,8 @@ async function leave() {
 async function navigate(name, el = null, again = null) {
   if (!allowLeave()) return;
   navigating = true;
+  const editors = [...document.querySelectorAll('#answer-text,#feedback')];
+  for (const field of editors) field.readOnly = true;
   try {
     await leave();
     if (name === 'logout') {
@@ -177,7 +182,8 @@ async function navigate(name, el = null, again = null) {
     history.replaceState(null,'','#' + name);
   } finally {
     navigating = false;
-    if (current?.status === 'active' && owns() && $('#answer-text')) practice.mount();
+    for (const field of editors) if (field.isConnected) field.readOnly = false;
+    if (!practice.mounted && current?.status === 'active' && owns() && $('#answer-text')) practice.mount();
   }
 }
 
@@ -189,6 +195,52 @@ async function open(id, section) {
   if (section) jumpReview(section);
 }
 
+function showConflict(turn) {
+  const panel = $('#draft-conflict');
+  if (!turn || !panel || turn.id !== nextTurn()?.id) return;
+  const recording = turn.voice?.processing || ['recording','uploaded','failed'].includes(turn.voice?.status);
+  const label = turn.answer ? '다른 창에서 이미 제출했습니다.' :
+    recording ? '다른 창에서 녹음을 처리 중입니다.' : '다른 창에서 초안이 바뀌었습니다.';
+  const stored = turn.answer ? turn.answer.text || '건너뜀' : turn.draft || '빈 초안';
+  const editable = !turn.answer && !recording && turn.draftVersion !== nextTurn().draftVersion;
+  panel.snapshot = editable ? turn : null;
+  panel.innerHTML = `<strong>${label}</strong>
+    <p>서버에 저장된 내용</p><div class="answer">${esc(stored)}</div>
+    <p>이 창의 글은 위 입력란에 남아 있습니다. 필요한 내용은 미리 복사해 두세요.</p>
+    <div class="actions">${btn('저장된 내용 불러오기','draft-load','soft')}
+      ${editable ? btn('이 창의 글로 저장','draft-keep') : ''}</div>`;
+  panel.hidden = false;
+  $('#toast').hidden = true;
+  $('#save-state').textContent = '아래에서 서버에 저장된 내용과 비교하세요.';
+}
+
+async function resolveConflict(keepLocal) {
+  const panel = $('#draft-conflict'), field = $('#answer-text');
+  if (!panel || panel.hidden || !field) return;
+  if (!keepLocal) {
+    if (!confirm('이 창의 글을 버리고 서버에 저장된 진행 상황을 불러올까요?')) return;
+    field.readOnly = true;
+    clearTimeout(draftTimer);
+    try {
+      await saveQueue.catch(() => {});
+      if (field.isConnected) await open(current.id);
+    } finally { field.readOnly = false; }
+    return;
+  }
+  const snapshot = panel.snapshot;
+  if (!snapshot || snapshot.id !== nextTurn()?.id || field.disabled) return;
+  if (!confirm('서버에 저장된 초안을 이 창의 글로 바꿀까요?')) return;
+  clearTimeout(draftTimer);
+  await saveQueue.catch(() => {});
+  if (!panel.isConnected || panel.hidden || snapshot !== panel.snapshot) return;
+  // Compare-and-swap the exact version that was shown. Any subsequent
+  // write from another tab needs a new, explicit choice.
+  const local = nextTurn();
+  local.draft = snapshot.draft;
+  local.draftVersion = snapshot.draftVersion;
+  await saveDraft();
+}
+
 function saveDraft() {
   clearTimeout(draftTimer);
   const field = $('#answer-text'), turn = nextTurn();
@@ -196,7 +248,12 @@ function saveDraft() {
   const id = current.id, text = field.value.trim();
   const live = () => current?.id === id && nextTurn()?.id === turn.id && field.isConnected;
   const task = async () => {
-    if (!live() || nextTurn().draft === text) return;
+    if (!live()) return;
+    const state = $('#save-state'), panel = $('#draft-conflict');
+    if (nextTurn().draft === text && panel.hidden) {
+      if (field.value.trim() === text) state.textContent = '서버에 저장된 내용과 같습니다.';
+      return;
+    }
     const version = nextTurn().draftVersion;
     let saved;
     try {
@@ -206,7 +263,11 @@ function saveDraft() {
       // from another tab or sending a second answer.
       const latest = await api('/api/interviews/' + encodeURIComponent(id)).catch(() => null);
       const same = latest?.turns.find(t => t.id === turn.id);
-      if (!same || same.answer || same.draft !== text || same.draftVersion <= version) throw error;
+      if (!same || same.answer || same.draft !== text || same.draftVersion <= version) {
+        if (live() && error.status === 409 && same &&
+            (same.answer || same.draftVersion !== version || same.voice?.id !== turn.voice?.id)) showConflict(same);
+        throw error;
+      }
       saved = latest;
     }
     if (!live()) return;
@@ -215,7 +276,9 @@ function saveDraft() {
     // newer recorder, timer, feedback or media state.
     nextTurn().draftVersion = savedTurn.draftVersion;
     nextTurn().draft = savedTurn.draft;
-    if (field.value.trim() === text) $('#save-state').textContent = '서버에 저장됨 · ' + new Date().toLocaleTimeString('ko-KR');
+    panel.hidden = true;
+    panel.snapshot = null;
+    if (field.value.trim() === text) state.textContent = '서버에 저장됨 · ' + new Date().toLocaleTimeString('ko-KR');
   };
   saveQueue = saveQueue.catch(() => {}).then(task);
   return saveQueue;
@@ -230,7 +293,7 @@ function bindDraft() {
     clearTimeout(draftTimer);
     const delay = practice.remaining() < 1500 ? 60 : 350;
     draftTimer = setTimeout(() => saveDraft().catch(error => {
-      if (state.isConnected) state.textContent = '저장 실패 · ' + error.message;
+      if (state.isConnected && $('#draft-conflict').hidden) state.textContent = '저장 실패 · ' + error.message;
     }),delay);
   };
 }
@@ -253,6 +316,7 @@ function activeQuestion(i, turn) {
     <textarea id="answer-text" maxlength="12000" rows="5" ${timed ? 'disabled' : ''}
       placeholder="질문에 대한 답과 그 이유를 자신의 말로 적어 보세요.">${esc(turn.draft)}</textarea>
     <div id="save-state" class="status-line" role="status">${turn.draft ? '서버에 저장된 초안을 불러왔습니다.' : '입력하면 자동으로 저장됩니다.'}</div>
+    <div id="draft-conflict" class="notice" role="alert" hidden></div>
     ${turn.originalTranscript ? `<details><summary>수정 전 음성 인식문</summary>
       <div class="answer">${esc(turn.originalTranscript)}</div></details>` : ''}
     <div class="actions">
@@ -358,8 +422,17 @@ async function submitText(skip) {
       saved = await api(path('/answer'),{ turnId:turn.id, text, version:nextTurn().draftVersion, skipped:skip });
     } catch (error) {
       const latest = await api(path()).catch(() => null);
-      if (!latest?.turns.find(t => t.id === turn.id)?.answer) throw error;
+      const remote = latest?.turns.find(t => t.id === turn.id);
+      if (!remote?.answer) {
+        if (remote && error.status === 409 && remote.draftVersion !== turn.draftVersion) showConflict(remote);
+        throw error;
+      }
       saved = latest;
+    }
+    const accepted = saved.turns.find(t => t.id === turn.id);
+    if (accepted?.answer?.skipped !== skip || accepted?.answer?.text !== (skip ? '' : text)) {
+      showConflict(accepted);
+      return;
     }
     current = saved;
     recordBlob = null;
@@ -369,7 +442,7 @@ async function submitText(skip) {
     submitting = false;
     if (field.isConnected) {
       field.disabled = false;
-      if (unsaved()) field.oninput();
+      if (unsaved() && $('#draft-conflict').hidden) field.oninput();
       practice.tick();
     }
   }
@@ -452,6 +525,7 @@ async function action(name,el) {
     await api('/api/interviews/' + encodeURIComponent(el.dataset.id) + '/hide',{});
     return navigate('records');
   }
+  if (name === 'draft-load' || name === 'draft-keep') return resolveConflict(name === 'draft-keep');
   if (name === 'save') { await saveDraft(); return toast('서버에 초안을 저장했습니다.'); }
   if (name === 'answer' || name === 'skip') return submitText(name === 'skip');
   if (name === 'followup' || name === 'evaluate') return runJob(name);
@@ -532,7 +606,9 @@ document.addEventListener('click',async event => {
   try {
     await action(el.dataset.action,el);
   } catch (error) {
-    toast(error.message);
+    if (error.status === 409 && $('#draft-conflict')?.hidden === false) {
+      $('#save-state').textContent = '진행 상황이 바뀌었습니다. 아래에서 내용을 비교해 주세요.';
+    } else toast(error.message);
   } finally {
     busy = false;
     if (el.isConnected) el.disabled = false;
@@ -559,6 +635,7 @@ document.addEventListener('visibilitychange',() => {
 });
 window.addEventListener('offline',() => toast('연결이 끊겼습니다. 저장이 끝날 때까지 이 화면을 유지하세요.'));
 window.addEventListener('online',() => {
+  void verifySession();
   if (unsaved() && $('#answer-text') && !$('#answer-text').disabled) $('#answer-text').oninput();
   toast('네트워크에 다시 연결되었습니다.');
 });

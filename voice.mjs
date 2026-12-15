@@ -83,6 +83,10 @@ export class VoiceSessions {
   async execute(actor,id,b){
     let {i,t}=this.check(actor,id,b.turnId,b.attemptId);const v=this.buffers.get(b.attemptId);
     requireThat(v&&v.parts.length===b.parts&&v.size>0,409,'녹음 전송이 완료되지 않았습니다. 같은 녹음으로 다시 시도하세요.');
+    // Only the video corresponding to this exact attempt may accompany its
+    // transcript. In review mode an earlier take can already have a video.
+    requireThat(!t.video?.key || t.video.attemptId === b.attemptId,409,
+      '이전 녹화 영상이 남아 있습니다. 영상을 교체하거나 삭제한 뒤 다시 시도하세요.');
     const baseVersion = t.voice.baseVersion;
     requireThat(t.draftVersion === baseVersion, 409, '다른 창에서 답변이 변경되었습니다. 저장된 답변을 확인하세요.');
     v.sealed = true;

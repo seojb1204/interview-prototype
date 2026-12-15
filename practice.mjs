@@ -40,13 +40,18 @@ export function expireTurn(store,actor,id,turnId,time=Date.now()){
   requireThat(!pendingVoice(t),409,'마감 전 녹음 처리를 먼저 완료하세요.');
   return store.answer(actor,id,{turnId,text:t.draft,version:t.draftVersion,skipped:!t.draft},true);
 }
-export function discardVoice(store,actor,id,b){
+export function canDiscardVoice(store,actor,id,b){
   const i=store.own(actor,id),t=currentTurn(i,b.turnId);requireThat(!t.voice?.processing,409,'음성 처리 중입니다.');
   requireThat(t.voice && t.voice.id===b.attemptId,409,'녹음 시도가 변경되었습니다.');
-  if (t.voice.status === 'discarded') return i;
+  if (t.voice.status === 'discarded') return {i,t};
   // A stale request from before recognition must not discard a newer draft.
   // Older clients may explicitly discard a reviewed attempt without a version.
   requireThat(b.version === undefined || b.version === t.draftVersion,409,'저장된 답변이 변경되었습니다. 상태를 확인하세요.');
+  return {i,t};
+}
+export function discardVoice(store,actor,id,b){
+  const { i,t } = canDiscardVoice(store,actor,id,b);
+  if (t.voice.status === 'discarded') return i;
   t.voice.status='discarded';
   return store.save(i);
 }
