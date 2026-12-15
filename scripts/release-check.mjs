@@ -66,9 +66,10 @@ export function statusContract(status, requirePortal = false) {
     dongseol:typeof status.dongseol === 'boolean' ? status.dongseol : null };
 }
 
-export async function checkRelease(sha, read) {
+export async function checkRelease(sha, read, model) {
   if (!/^[0-9a-f]{40}$/.test(sha)) throw Error('Supply the complete commit hash');
   const base = file => git('show',sha + ':' + file);
+  const expectedModel = model ?? (git('ls-tree','--name-only',sha,'--','model-policy.mjs').length ? 'gpt-6-luna' : 'gpt-5-mini');
   const portal = git('ls-tree','--name-only',sha,'--','dongseol.mjs').toString().trim() === 'dongseol.mjs';
   const expected = (portal ? fixed.concat(integrated) : fixed).map(file => [file,base('public/' + file)]);
   const vendor = 'node_modules/@mediapipe/tasks-vision';
@@ -97,20 +98,20 @@ export async function checkRelease(sha, read) {
     bank:s.bankVersion === BANK_VERSION && isDeepStrictEqual(s.airlines,AIRLINES),
     policy:isDeepStrictEqual(s.policy,POLICY),
     googleConfigured:s.google === 'configured-unverified',
-    aiConfigured:s.ai?.provider === 'openai' && s.ai?.model === 'gpt-5-mini' && s.ai?.evaluation === 'configured-unverified',
+    aiConfigured:s.ai?.provider === 'openai' && s.ai?.model === expectedModel && s.ai?.evaluation === 'configured-unverified',
     voiceConfigured:s.ai?.voiceProvider === 'groq' && s.ai?.voiceModel === 'whisper-large-v3-turbo' && s.ai?.voice === 'configured-unverified',
     selfMedia:fingerprints['/'].selfMedia
   };
   return {origin, started, finished:new Date().toISOString(), sha, deployedCodeProven:false,
     scope:'Public entry files and selected status flags only. No provider calls or private routes.',
-    visionBundleFromLock:lock.version, checks, apiStatus:statusContract(s,portal), fingerprints,
+    visionBundleFromLock:lock.version, expectedModel, checks, apiStatus:statusContract(s,portal), fingerprints,
     exactPublicMatch:Object.values(fingerprints).every(x => x.exact)};
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [, , mode, sha, ...rest] = process.argv;
-  if (mode !== '--public' || rest.length) throw Error('Usage: node scripts/release-check.mjs --public FULL_SHA');
-  const report = await checkRelease(sha, readPublic);
+  const [, , mode, sha, model, ...rest] = process.argv;
+  if (mode !== '--public' || rest.length || (model && !/^[\w.:-]+$/.test(model))) throw Error('Usage: node scripts/release-check.mjs --public FULL_SHA [APPROVED_MODEL_ID]');
+  const report = await checkRelease(sha, readPublic, model);
   console.log(JSON.stringify(report,null,2));
   if (!report.exactPublicMatch || !report.apiStatus.matches || !Object.values(report.checks).every(Boolean)) process.exitCode = 1;
 }

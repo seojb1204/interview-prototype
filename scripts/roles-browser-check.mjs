@@ -156,8 +156,15 @@ async function verifyRoles(app, browser) {
   await p.click('면접 기록');
   await p.page.getByText('학생 목록 숨김').waitFor();
 
+  await a.page.route('**/api/admin/evaluation',route=>route.fulfill({json:{
+    state:'checked',at:Date.now(),current:'approved-next',unavailable:['previous'],
+    models:[{name:'previous',shutdown:'2025-12-01'},{name:'approved-next',shutdown:null}]
+  }}),{times:1});
   await a.click('질문 · 계정 관리');
   await a.wait('#user-search');
+  await a.page.locator('#model-status').filter({hasText:'예비 모델로 전환'}).waitFor();
+  assert.match(await a.page.locator('#model-status').innerText(),/2025-12-01 종료일 도래/);
+  await a.page.screenshot({path:'test-results/flows/model-notice.png',animations:'disabled'});
   await a.page.locator('#user-search').fill('student-b@');
   assert.equal(await a.page.locator('.accounts tbody tr:visible').count(),1);
   const role = a.page.locator('#role-dev-student-b');

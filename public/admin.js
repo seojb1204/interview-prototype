@@ -16,11 +16,50 @@ export function hasAdminEdits() {
   return questionDirty() || Boolean($('#csv-text')?.value.trim());
 }
 
+// Load independently so a slow documentation host never blocks account tools.
+async function modelStatus(panel,api) {
+  try {
+    const info = await api('/api/admin/evaluation');
+    if (!panel.isConnected) return;
+    if (info.state === 'unconfigured' || info.state === 'offline') {
+      panel.textContent = info.state === 'offline' ? '모의 환경에서는 외부 종료 일정을 조회하지 않습니다.' :
+        '실제 평가 모델이 연결되지 않았습니다.';
+      return;
+    }
+    const today = new Date().toISOString().slice(0,10);
+    const items = info.models.map(({name,shutdown}) => {
+      const state = info.unavailable.includes(name) ? '사용 불가' : info.current === name ? '사용 설정' : '예비';
+      const date = shutdown ? ' · ' + esc(shutdown) + (shutdown <= today ? ' 종료일 도래' : ' 종료 예정') :
+        info.state === 'checked' ? ' · 종료 공지 없음' : '';
+      return `<li><strong>${esc(name)}</strong> · ${state}${date}</li>`;
+    }).join('');
+    const warning = !info.current ? '채점과 꼬리질문이 중지되었습니다. 기존 답변은 보존됩니다.' :
+      info.unavailable.length ? '모델 사용 불가 응답을 받아 예비 모델로 전환했습니다.' :
+      info.models.some(m => m.shutdown) ? '종료 공지가 있습니다. 대체 모델을 미리 검증해 주세요.' : '';
+    panel.innerHTML = `${warning ? '<p class="notice">'+warning+'</p>' : ''}
+      <ul>${items}</ul>
+      <p class="small">${info.state === 'checked' ? '공식 종료 공지 확인 · '+esc(new Date(info.at).toLocaleString('ko-KR')) :
+        '종료 일정을 조회하지 못했습니다. 아래 공식 공지를 확인해 주세요.'} · 실제 호출 여부와 별개입니다.</p>
+      <details><summary>모델 종료에 대비하려면</summary>
+        <p>${info.models.length === 1 ? '현재 등록한 예비 모델이 없습니다. ' : ''}
+        운영 담당자가 비용과 답변 처리 조건을 확인한 뒤 합성 답변으로 채점 근거·점수 차이와 꼬리질문을 확인합니다.
+        승인한 모델만 MyInterview의 AI_FALLBACK_MODELS에 순서대로 설정합니다.</p>
+        <p>사용 불가가 확인된 모델은 재시작 전까지 건너뜁니다. 모든 모델을 사용할 수 없으면 운영 담당자가 설정과 권한을 확인한 뒤 MyInterview를 다시 시작해 주세요. 학생은 연습 기록에서 재시도할 수 있습니다.</p>
+      </details>`;
+  } catch {
+    if (panel.isConnected) panel.textContent = '평가 모델 상태를 확인하지 못했습니다. 잠시 후 다시 확인하세요.';
+  }
+}
+
 export async function showAdmin(me, api) {
   const [users,questions] = await Promise.all([api('/api/admin/users'), api('/api/questions')]);
   approved = null;
   const byId = new Map(users.map(u => [u.id, u.name]));
   shell(`<div class="eyebrow">관리자 도구</div><h1>질문과 참여자 관리</h1><p>역할·배정 변경은 서버에서 검사하며 주요 변경 이력을 기록합니다.</p>
+  <section class="card"><h2>채점과 꼬리질문 모델</h2>
+    <div id="model-status" role="status">모델 상태를 확인하고 있습니다.</div>
+    <a href="https://developers.openai.com/api/docs/deprecations" target="_blank" rel="noopener noreferrer">OpenAI 종료 공지 확인 ↗</a>
+  </section>
   <section class="card"><h2>계정과 역할</h2>
     <label for="user-search">이름·이메일로 계정 찾기</label>
     <input id="user-search" type="search">
@@ -58,6 +97,7 @@ export async function showAdmin(me, api) {
     <textarea id="csv-text" placeholder="text,category,source,example"></textarea><div class="actions space">${btn('오류 미리보기','csv-preview')}${btn('검증 후 가져오기','csv-import','primary','disabled')}</div><div id="csv-preview" class="space"></div>
   </section>`, me.user, 'admin');
   const rows = [...document.querySelectorAll('.accounts tbody tr')];
+  void modelStatus($('#model-status'),api);
   $('#user-search').oninput = () => {
     const query = $('#user-search').value.trim().toLowerCase();
     let matched = 0;

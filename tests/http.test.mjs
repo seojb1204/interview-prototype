@@ -21,6 +21,23 @@ async function harness(provider,dev=true,env={}) {
   return {app,client,origin};
 }
 
+test('HTTP: 평가 모델 설정 표시는 관리자 전용이며 개발 환경에서 외부 공지를 조회하지 않는다',async t=>{
+  const env={AI_PROVIDER:'openai',OPENAI_API_KEY:'private-test',AI_MODEL:'qa-1',AI_FALLBACK_MODELS:'qa-2'};
+  const {app,client}=await harness(createProvider(env,false,()=>{throw Error('No external requests');}));
+  t.after(()=>app.close());
+  const path='/api/admin/evaluation';
+  for(const [role,status] of [[null,401],['student-a',403],['professor',403],['admin',200]]){
+    const call=await client(role), response=await call(path);
+    assert.equal(response.status,status);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    assert.ok(!JSON.stringify(response.body).includes('private-test'));
+    if(status===200){
+      assert.equal(response.body.state,'offline');
+      assert.deepEqual(response.body.models,[{name:'qa-1'},{name:'qa-2'}]);
+    }
+  }
+});
+
 test('HTTP: 앱과 배경 파일만 조건부 스트리밍하며 계정과 미디어 응답은 캐시하지 않는다', async t => {
   const { app,origin,client } = await harness(undefined,true,{ MEDIA_ENABLED:'true' });
   t.after(() => app.close());

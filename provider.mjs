@@ -1,4 +1,5 @@
 import { Fault, requireThat } from './domain.mjs';
+import { evaluationModels, modelUnavailable } from './model-policy.mjs';
 import { EVIDENCE_VERSION } from './policy.mjs';
 import { groundedInstructions, groundedSchema, groundedInput, compileGrounded, validateGrounding } from './grounded-evaluation.mjs';
 import { profileFor } from './rubric.mjs';
@@ -74,6 +75,9 @@ function wavMultipart(bytes,model,language) {
 
 export function createProvider(env, demo=false, transport=(...args) => fetch(...args)) {
   const configured=env.AI_PROVIDER==='openai' && Boolean(env.OPENAI_API_KEY && env.AI_MODEL);
+  const models = configured && !demo ? evaluationModels(env) : [];
+  const blocked = new Set();
+  const active = () => models.find(model => !blocked.has(model));
   const voiceProvider=env.TRANSCRIPTION_PROVIDER||env.AI_PROVIDER;
   const voiceKey=voiceProvider==='groq'?env.GROQ_API_KEY:voiceProvider==='openai'?env.OPENAI_API_KEY:null;
   // Demo may inherit a developer's real environment. Tests that need STT
@@ -95,6 +99,10 @@ export function createProvider(env, demo=false, transport=(...args) => fetch(...
       });
     }
     catch { throw new Fault(503,'AI 연결이 끊겼거나 응답 시간이 초과되었습니다. 기록은 보존됩니다.'); }
+    if (!response.ok && path === 'responses' && await modelUnavailable(response)) {
+      blocked.add(body.model);
+      return unavailable;
+    }
     if (!response.ok) await response.body?.cancel().catch(() => {});
     if(!response.ok){
       const reason=response.status===429?'AI 사용 한도 또는 요청 빈도 제한입니다. 잠시 후 시도하고 반복되면 관리자에게 문의하세요.':
@@ -105,21 +113,35 @@ export function createProvider(env, demo=false, transport=(...args) => fetch(...
     }
     try{return await response.json();}catch{throw new Fault(502,'AI 응답을 해석할 수 없습니다.');}
   }
+  const unavailable = Symbol('unavailable');
   async function structured(name,schema,instructions,input) {
     requireThat(configured,503,'실제 AI 미연결: 제공자·모델·서버 키 설정이 필요합니다.');
-    const data=await request('responses',{model:env.AI_MODEL,store:false,instructions,input:JSON.stringify(input),text:{format:{type:'json_schema',name,strict:true,schema}}});
+    const body = {store:false,instructions,input:JSON.stringify(input),text:{format:{type:'json_schema',name,strict:true,schema}}};
+    let model, data;
+    do {
+      model = active();
+      requireThat(model,503,'평가 모델을 사용할 수 없어 채점과 추가 질문을 잠시 중지했습니다. 답변은 저장되어 있습니다. 서비스가 복구되면 연습 기록에서 다시 시도하세요.');
+      data = await request('responses',{...body,model});
+    } while (data === unavailable);
     requireThat(data?.status !== 'incomplete',502,'AI가 답변 생성을 마치지 못했습니다. 저장된 답변으로 다시 시도할 수 있습니다.');
     try {
       const content = data.output.flatMap(o => o.content ?? []);
       if ((data.status && data.status !== 'completed') || content.some(c => c.type === 'refusal')) throw Error();
       const result = JSON.parse(content.filter(c => c.type === 'output_text').map(c => c.text).join(''));
       if (!result || typeof result !== 'object' || Object.hasOwn(result,'mock')) throw Error();
-      return result;
+      return name.endsWith('evaluation') ? {...result,modelId:model} : result;
     }
     catch { throw new Fault(502,'AI 구조화 결과가 없거나 거부되었습니다.'); }
   }
   return {
-    status:{provider:demo?'개발용 모의 응답':env.AI_PROVIDER||'미선택',evaluation:demo?'mock':configured?'configured-unverified':'disconnected',voice:voiceReady?'configured-unverified':'disconnected',model:env.AI_MODEL||null,voiceProvider:voiceProvider||null,voiceModel:env.TRANSCRIPTION_MODEL||null},
+    modelState:() => ({models:[...models],current:active() || null,unavailable:[...blocked]}),
+    status:{
+      provider:demo?'개발용 모의 응답':env.AI_PROVIDER||'미선택',
+      get evaluation() { return demo?'mock':active()?'configured-unverified':'disconnected'; },
+      voice:voiceReady?'configured-unverified':'disconnected',
+      get model() { return active() || env.AI_MODEL || null; },
+      voiceProvider:voiceProvider||null,voiceModel:env.TRANSCRIPTION_MODEL||null
+    },
     async followup(interview,turn) {
       if(grouped(interview)){
         const root=interview.turns.find(t=>t.id===(turn.parent||turn.id)),members=interview.turns.filter(t=>t.id===root.id||t.parent===root.id);
@@ -146,7 +168,7 @@ export function createProvider(env, demo=false, transport=(...args) => fetch(...
           const raw = input.turns.length
             ? await structured('grounded_evaluation', groundedSchema, groundedInstructions, input)
             : { items: [] };
-          return compileGrounded(raw, interview);
+          return {...compileGrounded(raw, interview),...(raw.modelId ? {modelId:raw.modelId} : {})};
         }
         // The model chooses rubric levels. Exact quarter-point conversion is deterministic.
         const {scores,...fields}=itemSchema.properties;

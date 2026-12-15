@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { Store, Fault, requireThat, csvPreview, str } from './domain.mjs';
 import { createProvider, Jobs } from './provider.mjs';
+import { modelSchedule } from './model-policy.mjs';
 import { POLICY } from './policy.mjs';
 import { AIRLINES, BANK_VERSION } from './question-bank.mjs';
 import { verifyGoogleToken, googleJson } from './google-auth.mjs';
@@ -90,7 +91,7 @@ async function sendAsset(req,res,urlPath,mediaAsset) {
   await pipeline(createReadStream(location),res);
 }
 
-export async function createApp({env=process.env,dev=false,demo=false,dbPath,provider,googleFetch=fetch,brokerFetch=fetch}={}) {
+export async function createApp({env=process.env,dev=false,demo=false,dbPath,provider,googleFetch=fetch,brokerFetch=fetch,scheduleFetch=dev || demo ? null : fetch}={}) {
   requireThat(!(env.NODE_ENV==='production' && (dev||demo)),500,'운영 환경에서는 개발 로그인을 사용할 수 없습니다.');
   requireThat(!demo || dev,500,'모의 AI는 개발 환경에서만 사용할 수 있습니다.');
   const origin=env.APP_ORIGIN||`http://127.0.0.1:${env.PORT||4173}`;
@@ -103,6 +104,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
   const filename=dbPath||path.resolve(ROOT,env.DB_PATH||(dev?'data/development.sqlite':'data/interview.sqlite'));
   if(filename!==':memory:')await mkdir(path.dirname(filename),{recursive:true});
   const store=new Store(filename);provider ||=createProvider(env,demo);const jobs=new Jobs(store,provider), oauth=new Map(), voiceJobs=new Map();
+  const schedule = modelSchedule(scheduleFetch);
   const voice=new VoiceSessions(store,provider,env.FFMPEG_PATH);
   const mediaEnabled=env.MEDIA_ENABLED==='true';
   const sandbox = mediaEnabled && dev && filename === ':memory:'
@@ -344,6 +346,12 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       }
       if(p.startsWith('/api/admin/')) {
         requireThat(actor.role==='admin',403,'관리자 권한이 필요합니다.');
+        if (p === '/api/admin/evaluation' && method === 'GET') {
+          const info = provider.modelState?.() || {models:[],current:null,unavailable:[]};
+          const result = await schedule(info.models);
+          requireThat(session(req).actor.role === 'admin',403,'관리자 권한이 필요합니다.');
+          return send(res,200,{...result,current:info.current,unavailable:info.unavailable});
+        }
         if(p==='/api/admin/users' && method==='GET'){store.audit(actor.id,'list-users','all');return send(res,200,store.db.prepare('SELECT * FROM users').all().map(u=>({...u,link:store.link(u.id)})));}
         if(p==='/api/admin/audit' && method==='GET')return send(res,200,store.db.prepare('SELECT * FROM audit ORDER BY at DESC LIMIT 100').all());
         if(method==='POST') {
