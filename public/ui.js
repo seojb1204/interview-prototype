@@ -1,3 +1,7 @@
+import { returnLabel, hubURL } from './navigation.js';
+
+let useHub = false;
+export const setHub = enabled => { useHub = enabled; };
 export const $ = selector => document.querySelector(selector);
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -74,7 +78,11 @@ export function shell(html, user, page) {
         ${btn('로그아웃', 'logout', 'quiet')}
       </div>
     </aside>
-    <main class="main" id="main-content" tabindex="-1"><div class="content">${html}</div></main>
+    <main class="main" id="main-content" tabindex="-1"><div class="content">
+      <div class="way-back">
+        ${btn('← '+returnLabel(),'way-back','quiet',returnLabel() ? '' : 'hidden')}
+        ${useHub ? `<a href="${hubURL}" class="ds-link" data-action="hub">동설 홈 ↗</a>` : ''}
+      </div>${html}</div></main>
   </div>`;
   document.title = ($('h1')?.textContent || '면접 연습실') + ' · MyInterview';
   focusTop();
@@ -83,6 +91,7 @@ export function shell(html, user, page) {
 export function loginView(status, message = '') {
   document.title = '로그인 · MyInterview';
   $('#app').innerHTML = `<main class="login">
+    ${useHub ? `<a class="ds-link" href="${hubURL}">← 동설 홈</a>` : ''}
     ${brand}
     <div class="login-grid">
       <div>
@@ -96,6 +105,7 @@ export function loginView(status, message = '') {
         ${status.google === 'disconnected'
           ? '<p class="notice">Google 로그인을 현재 사용할 수 없습니다.</p>'
           : `<a class="primary login-button" href="/auth/google">Google로 로그인 →</a>
+             ${status.dongseol ? '<p><a class="ds-link" href="/auth/google?remember=1">동설과 세 서비스 30일간 로그인 유지</a></p><p class="small">공용 기기에서는 기본 8시간을 선택하고 사용 후 전체 로그아웃하세요.</p>' : ''}
              <p class="small">처음 로그인하면 학생 계정이 생성됩니다.</p>`}
         ${status.dev ? `<details open><summary>로컬 개발용 계정</summary>
           <p class="small">테스트 계정입니다. 실제 개인정보는 입력하지 마세요.</p>

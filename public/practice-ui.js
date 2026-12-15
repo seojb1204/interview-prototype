@@ -350,7 +350,10 @@ export class PracticeUI {
       const result = await this.h.api(base(this.interview) + '/expire',{ turnId:this.turn });
       if (!this.isCurrent(generation)) return;
       const saved = result.turns.find(t => t.id === this.turn);
-      if (saved.answer?.text !== before) this.h.toast('마감 전에 서버에 저장된 내용만 제출했습니다.');
+      if (saved.answer?.text !== before) {
+        this.h.retain(this.interview,this.turn,before);
+        this.h.toast('마감 전에 서버에 저장된 내용만 제출했습니다.');
+      }
       this.h.set(result);
       this.expiring = false;
       await this.h.advance();

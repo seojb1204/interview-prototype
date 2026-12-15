@@ -16,8 +16,9 @@ const git = (...args) => execFileSync('git', args, {cwd: root, windowsHide:true,
 const digest = value => createHash('sha256').update(value).digest('hex');
 const textFiles = ['index.html','app.js','style.css','practice-ui.js','speech-analysis.js','video-capture.js'];
 const fixed = [...textFiles,'models/selfie_segmenter.tflite'];
+const integrated = ['navigation.js','admin.js','records.js','review.js','setup.js','ui.js','chunk-queue.js','input-meter.js'];
 const route = name => name === 'index.html' ? '/' : '/' + name;
-const paths = new Set(['/healthz','/api/status', ...fixed.map(route), '/vendor/vision_bundle.mjs']);
+const paths = new Set(['/healthz','/api/status', ...fixed.map(route), ...integrated.map(route), '/vendor/vision_bundle.mjs']);
 
 function readPublic(path) {
   if (!paths.has(path)) throw Error('Unexpected public path');
@@ -55,19 +56,21 @@ export function fileMatch(file, bytes, expected) {
 }
 
 // Field names are part of the client/server contract. Never persist a full live response.
-export function statusContract(status) {
+export function statusContract(status, requirePortal = false) {
   const expected = ['dev','mediaEnabled','professorScope','policy','airlines','bankVersion','ai','google'];
+  if (requirePortal) expected.push('dongseol');
   const keys = Object.keys(status);
   const extra = keys.filter(key => !expected.includes(key)).sort();
   const missing = expected.filter(key => !keys.includes(key));
-  return { extra, missing, matches: !extra.length && !missing.length,
+  return { extra, missing, matches: !extra.length && !missing.length && (!requirePortal || status.dongseol === true),
     dongseol:typeof status.dongseol === 'boolean' ? status.dongseol : null };
 }
 
 export async function checkRelease(sha, read) {
   if (!/^[0-9a-f]{40}$/.test(sha)) throw Error('Supply the complete commit hash');
   const base = file => git('show',sha + ':' + file);
-  const expected = fixed.map(file => [file,base('public/' + file)]);
+  const portal = git('ls-tree','--name-only',sha,'--','dongseol.mjs').toString().trim() === 'dongseol.mjs';
+  const expected = (portal ? fixed.concat(integrated) : fixed).map(file => [file,base('public/' + file)]);
   const vendor = 'node_modules/@mediapipe/tasks-vision';
   const lock = JSON.parse(base('package-lock.json')).packages[vendor];
   const installed = JSON.parse(readFileSync(resolve(root,'node_modules/.package-lock.json'))).packages[vendor];
@@ -100,7 +103,7 @@ export async function checkRelease(sha, read) {
   };
   return {origin, started, finished:new Date().toISOString(), sha, deployedCodeProven:false,
     scope:'Public entry files and selected status flags only. No provider calls or private routes.',
-    visionBundleFromLock:lock.version, checks, apiStatus:statusContract(s), fingerprints,
+    visionBundleFromLock:lock.version, checks, apiStatus:statusContract(s,portal), fingerprints,
     exactPublicMatch:Object.values(fingerprints).every(x => x.exact)};
 }
 

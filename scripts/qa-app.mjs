@@ -11,15 +11,16 @@ import { fixture, mockObservations } from '../fixtures/evaluation-fixture.mjs';
 import { BANK } from '../question-bank.mjs';
 
 export async function startQaApp({ seed = true, media = true, provider = createProvider({}, true),
-  scope = 'all-new', ffmpeg = process.env.FFMPEG_PATH } = {}) {
+  scope = 'all-new', ffmpeg = process.env.FFMPEG_PATH, testBroker } = {}) {
   const reserve = createServer();
   await new Promise((resolve, reject) => reserve.once('error', reject).listen(0, '127.0.0.1', resolve));
   const port = reserve.address().port;
   await new Promise(resolve => reserve.close(resolve));
   const origin = 'http://127.0.0.1:' + port;
   const app = await createApp({
-    env: { APP_ORIGIN: origin, MEDIA_ENABLED: String(media), PROFESSOR_SCOPE: scope, FFMPEG_PATH: ffmpeg },
-    dbPath: ':memory:', dev: true, provider
+    env: { APP_ORIGIN: origin, MEDIA_ENABLED: String(media), PROFESSOR_SCOPE: scope, FFMPEG_PATH: ffmpeg,
+      ...(testBroker ? { DS_ORIGIN:'https://portal.example.test/dongseol', DS_CLIENT_KEY:'offline'.repeat(6) } : {}) },
+    dbPath: ':memory:', dev: true, provider, brokerFetch:testBroker
   });
   if (seed) seedRecords(app.store);
   await new Promise((resolve, reject) => app.server.once('error', reject).listen(port, '127.0.0.1', resolve));

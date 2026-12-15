@@ -18,6 +18,9 @@ test('공개 설정은 차이만 남기며 임의의 응답 값은 보고하지 
   const normal = {dev:false,mediaEnabled:true,professorScope:'all-new',policy:{},airlines:{},
     bankVersion:'v1',ai:{},google:'configured-unverified'};
   assert.equal(statusContract(normal).matches,true);
+  assert.equal(statusContract(normal,true).matches,false);
+  assert.equal(statusContract({...normal,dongseol:false},true).matches,false);
+  assert.equal(statusContract({...normal,dongseol:true},true).matches,true);
   const other = {...normal,dongseol:true,flag:'do-not-persist'};
   delete other.google;
   const diff = statusContract(other);

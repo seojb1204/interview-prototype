@@ -96,12 +96,19 @@ export function createProvider(env, demo=false, transport=(...args) => fetch(...
     }
     catch { throw new Fault(503,'AI 연결이 끊겼거나 응답 시간이 초과되었습니다. 기록은 보존됩니다.'); }
     if (!response.ok) await response.body?.cancel().catch(() => {});
-    requireThat(response.ok,503,'AI 제공자가 요청을 처리하지 못했습니다. 연결 설정을 확인하고 재시도하세요.');
+    if(!response.ok){
+      const reason=response.status===429?'AI 사용 한도 또는 요청 빈도 제한입니다. 잠시 후 시도하고 반복되면 관리자에게 문의하세요.':
+        [401,403].includes(response.status)?'AI 연결 권한을 확인해야 합니다. 관리자에게 문의하세요.':
+        response.status>=500?'AI 서비스의 일시적인 장애입니다. 잠시 후 다시 시도하세요.':
+        'AI 요청 설정을 확인해야 합니다. 관리자에게 문의하세요.';
+      throw new Fault(503,reason);
+    }
     try{return await response.json();}catch{throw new Fault(502,'AI 응답을 해석할 수 없습니다.');}
   }
   async function structured(name,schema,instructions,input) {
     requireThat(configured,503,'실제 AI 미연결: 제공자·모델·서버 키 설정이 필요합니다.');
     const data=await request('responses',{model:env.AI_MODEL,store:false,instructions,input:JSON.stringify(input),text:{format:{type:'json_schema',name,strict:true,schema}}});
+    requireThat(data?.status !== 'incomplete',502,'AI가 답변 생성을 마치지 못했습니다. 저장된 답변으로 다시 시도할 수 있습니다.');
     try {
       const content = data.output.flatMap(o => o.content ?? []);
       if ((data.status && data.status !== 'completed') || content.some(c => c.type === 'refusal')) throw Error();
@@ -141,7 +148,26 @@ export function createProvider(env, demo=false, transport=(...args) => fetch(...
             : { items: [] };
           return compileGrounded(raw, interview);
         }
-        return structured('grouped_evaluation',evaluationSchema,TYPE_INSTRUCTIONS,{rubricVersion:interview.settings.rubricVersion,turns:turns.map(t=>({turnId:t.id,type:t.category,question:t.question,answers:t.members.map(x=>({question:x.question,text:x.answer?.text||'',skipped:x.answer?.skipped??true}))}))});
+        // The model chooses rubric levels. Exact quarter-point conversion is deterministic.
+        const {scores,...fields}=itemSchema.properties;
+        const level={type:'integer',enum:[0,1,2,3,4]};
+        const dimensions=['intent','evidenceLevel','structure','judgment'];
+        const schema=object({summary:string,items:{type:'array',items:object({
+          ...fields,turnId:{type:'string',enum:turns.map(t=>t.id)},
+          ...Object.fromEntries(dimensions.map(k=>[k,level]))
+        })}});
+        const result=await structured('grouped_evaluation',schema,TYPE_INSTRUCTIONS+
+          '\n점수 환산은 서버가 담당한다. intent, evidenceLevel, structure, judgment에는 각각 의도, 근거, 구조, 직무판단의 0~4 정수 단계만 출력한다. 무관하거나 미답변이면 네 단계 모두 0이다.',{rubricVersion:interview.settings.rubricVersion,turns:turns.map(t=>({turnId:t.id,type:t.category,question:t.question,answers:t.members.map(x=>({question:x.question,text:x.answer?.text||'',skipped:x.answer?.skipped??true}))}))});
+        requireThat(Array.isArray(result?.items),502,'평가 항목을 확인할 수 없습니다.');
+        for(const item of result.items){
+          item.scores=dimensions.map((k,n)=>{
+            const v=item[k];
+            requireThat(Number.isInteger(v)&&v>=0&&v<=4,502,'평가 단계가 올바르지 않습니다.');
+            delete item[k];
+            return v*interview.settings.rubric[n]/4;
+          });
+        }
+        return result;
       }
       if(demo) return {mock:true,summary:'[모의 결과] 화면과 저장 흐름 확인용 고정 평가입니다. 실제 답변 품질을 평가하지 않았습니다.',items:interview.turns.map(t=>({turnId:t.id,status:t.answer.text?'answered':'unanswered',evidence:t.answer.text.slice(0,100),strength:t.answer.text?'[모의] 답변이 저장되었습니다.':'미답변',improvement:'[모의] 실제 AI 연결 후 평가해야 합니다.',example:'[모의] 상황 → 본인의 행동 → 결과 순서로 정리해 보세요.',scores:t.answer.text?[18,18,14,20]:[0,0,0,0]}))};
       return structured('interview_evaluation',evaluationSchema,

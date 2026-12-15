@@ -2,6 +2,20 @@ import { $, esc, btn, roleName, shell, sourceLabel, toast, dataId } from './ui.j
 
 let approved = null;
 
+const questionFields = ['#question-text','#question-category','#question-source','#question-example'];
+function questionState() {
+  return questionFields.map(selector => {
+    const input = $(selector);
+    return input.type === 'checkbox' ? input.checked : input.value;
+  });
+}
+function questionDirty() {
+  return Boolean($('#question-id')) && JSON.stringify(questionState()) !== $('#question-id').dataset.saved;
+}
+export function hasAdminEdits() {
+  return questionDirty() || Boolean($('#csv-text')?.value.trim());
+}
+
 export async function showAdmin(me, api) {
   const [users,questions] = await Promise.all([api('/api/admin/users'), api('/api/questions')]);
   approved = null;
@@ -57,7 +71,14 @@ export async function showAdmin(me, api) {
   for (const select of document.querySelectorAll('.accounts select')) {
     select.onchange = () => { select.nextElementSibling.disabled = select.value === select.dataset.role; };
   }
+  let selection = '';
+  $('#question-id').dataset.saved = JSON.stringify(questionState());
   $('#question-id').onchange = e => {
+    if (questionDirty() && !confirm('작성 중인 질문을 버리고 다른 질문으로 이동할까요?')) {
+      e.target.value = selection;
+      return;
+    }
+    selection = e.target.value;
     const q = questions.find(q => q.id === e.target.value);
     $('#question-text').value = q?.text || '';
     $('#question-category').value = q?.category || '공통';
@@ -66,7 +87,24 @@ export async function showAdmin(me, api) {
     for (const selector of ['#question-text','#question-category','#question-source','#question-example','[data-action="question-save"]']) {
       $(selector).disabled = Boolean(q?.metadata);
     }
+    e.target.dataset.saved = JSON.stringify(questionState());
     if (q?.metadata) toast('질문은행 원본은 출처 보존을 위해 읽기 전용입니다. 새 질문으로 등록할 수 있습니다.');
+  };
+  $('#question-id').reload = async id => {
+    const latest = await api('/api/questions');
+    const picker = $('#question-id');
+    if (!picker) return;
+    const options = new Map(Array.from(picker.options,o => [o.value,o]));
+    questions.splice(0,questions.length,...latest);
+    for (const q of latest) {
+      const option = options.get(q.id);
+      if (option) option.textContent = q.text;
+      else picker.add(new Option(q.text,q.id));
+    }
+    if (id) {
+      selection = picker.value = id;
+      picker.dataset.saved = JSON.stringify(questionState());
+    }
   };
   $('#csv-text').oninput = () => {
     approved = null;
@@ -98,9 +136,16 @@ export async function adminAction(me, api, name, el) {
     if (!confirm('역할을 변경하면 이 계정은 로그아웃되며 관련 담당 교수자 동의가 해제됩니다. 계속할까요?')) return;
     await api('/api/admin/role', { id:el.dataset.id, role });
   } else if (name === 'question-save') {
-    await api('/api/admin/questions', { id:$('#question-id').value, text:$('#question-text').value,
-      category:$('#question-category').value, source:$('#question-source').value, example:$('#question-example').checked });
-    toast('질문을 저장했습니다.');
+    const picker = $('#question-id');
+    const fields = [picker,...questionFields.map(selector => $(selector))];
+    for (const field of fields) field.disabled = true;
+    try {
+      const saved = await api('/api/admin/questions',{ id:picker.value, text:$('#question-text').value,
+        category:$('#question-category').value, source:$('#question-source').value, example:$('#question-example').checked });
+      await picker.reload(saved.id);
+      toast('질문을 저장했습니다.');
+    } finally { for (const field of fields) field.disabled = false; }
+    return;
   } else if (name === 'csv-preview') {
     const csv = $('#csv-text').value;
     const submit = $('[data-action="csv-import"]');
@@ -120,8 +165,18 @@ export async function adminAction(me, api, name, el) {
     return;
   } else if (name === 'csv-import') {
     if (approved !== $('#csv-text').value) throw Error('변경된 내용을 먼저 검사해 주세요.');
-    const result = await api('/api/admin/csv-import', { csv:approved });
+    const csv = approved;
+    const result = await api('/api/admin/csv-import', { csv });
+    if (!$('#csv-text')) return;
+    if ($('#csv-text').value === csv) {
+      $('#csv-text').value = '';
+      $('#csv-file').value = '';
+      $('#csv-text').oninput();
+      $('#csv-preview').textContent = result.added + '개 질문을 등록했습니다.';
+    }
+    await $('#question-id').reload();
     toast(result.added + '개 질문을 등록했습니다.');
+    return;
   } else return;
   return showAdmin(me, api);
 }

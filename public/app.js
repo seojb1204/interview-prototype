@@ -4,7 +4,9 @@ import { initialFilter, showHome, showRecords, showStudents } from './records.js
 import { mediaDetails, bindMedia, showReview, jumpReview } from './review.js';
 import { repeatSettings, showSetup, startOptions } from './setup.js';
 import { DeviceCheck, stopTracks, deviceError } from './input-meter.js';
-import { showAdmin, adminAction } from './admin.js';
+import { showAdmin, adminAction, hasAdminEdits } from './admin.js';
+import { setHub } from './ui.js';
+import { observeHistory, remember, forgetHistory, goBack, hubURL } from './navigation.js';
 
 let status, me, records = [], current = null, repeat = null;
 let recordFilter = initialFilter(), studentFilter = initialFilter();
@@ -45,7 +47,7 @@ async function api(url, data, mime) {
 
 const practice = new PracticeUI({
   get:() => current, set:i => { current = i; }, render:() => interviewView(),
-  api, upload:api, save:() => saveDraft(), advance:() => advance(), toast,
+  api, upload:api, retain:retainText, save:() => saveDraft(), advance:() => advance(), toast,
   voiceAvailable:() => status.ai.voice !== 'disconnected',
   canAct:() => owns() && !navigating && !submitting, waitForSaves:() => saveQueue.catch(() => {})
 });
@@ -53,7 +55,7 @@ const practice = new PracticeUI({
 async function loadData() {
   const next = await api('/api/me');
   const items = await api('/api/interviews');
-  if (me && (me.user.id !== next.user.id || me.user.role !== next.user.role)) {
+  if (me && (me.csrf !== next.csrf || me.user.id !== next.user.id || me.user.role !== next.user.role)) {
     endExpiredSession();
     throw Error('다른 창에서 계정이 변경되었습니다. 다시 로그인하세요.');
   }
@@ -77,7 +79,9 @@ function clearSession() {
   stopTracks(stream);
   recordBlob = recordingTurn = recorder = stream = null;
   sessionStorage.removeItem('recording');
-  history.replaceState(null,'','#');
+  retained.clear();
+  forgetHistory();
+  if (status?.dongseol) history.replaceState(null,'','/?ds=expired');
 }
 
 function endExpiredSession() {
@@ -85,13 +89,15 @@ function endExpiredSession() {
   loginView(status,'로그인이 만료되었거나 다른 창에서 계정이 변경되었습니다. 다시 로그인하세요.');
 }
 
+let checking = false;
 async function verifySession() {
-  if (!me || navigating) return;
+  if (!me || checking || navigating || document.hidden) return;
+  checking = true;
   const active = me, started = performance.now();
   try {
     const latest = await api('/api/me');
     if (me !== active) return;
-    if (latest.user.id !== active.user.id || latest.user.role !== active.user.role) endExpiredSession();
+    if (latest.csrf !== active.csrf || latest.user.id !== active.user.id || latest.user.role !== active.user.role) endExpiredSession();
     else {
       me = latest;
       practice.correctClock(latest.serverNow,started);
@@ -99,8 +105,10 @@ async function verifySession() {
   } catch {
     // The API closes an expired session. A transient network failure must
     // leave unsent recordings and drafts in this tab.
-  }
+  } finally { checking = false; }
 }
+window.addEventListener('focus',verifySession);
+setInterval(verifySession,15000);
 if (sessions) sessions.onmessage = verifySession;
 
 function consentView() {
@@ -134,10 +142,12 @@ function unsaved() {
   return feedbackDirty() || (field && field.value.trim() !== nextTurn()?.draft);
 }
 
+const recordingWarning = '녹음을 제출하거나 버린 뒤 이동하세요.';
 function allowLeave() {
   if (practice.locked || recorder?.state === 'recording' || recordBlob) {
-    throw Error('녹음을 제출하거나 버린 뒤 이동하세요.');
+    throw Error(recordingWarning);
   }
+  if (hasAdminEdits() && !confirm('저장하지 않은 질문이나 CSV 입력을 버리고 이동할까요?')) return false;
   return !feedbackDirty() || confirm('저장하지 않은 피드백이 있습니다. 작성을 중단하고 이동할까요?');
 }
 
@@ -156,6 +166,10 @@ async function navigate(name, el = null, again = null) {
   for (const field of editors) field.readOnly = true;
   try {
     await leave();
+    if (name === 'hub') {
+      if (status.dongseol) location.assign(hubURL);
+      return;
+    }
     if (name === 'logout') {
       await api('/api/logout',{}).catch(error => { if (error.status !== 401) throw error; });
       clearSession();
@@ -179,7 +193,7 @@ async function navigate(name, el = null, again = null) {
     if (name === 'admin') await showAdmin(me,api);
     repeat = again;
     current = null;
-    history.replaceState(null,'','#' + name);
+    remember(name);
   } finally {
     navigating = false;
     for (const field of editors) if (field.isConnected) field.readOnly = false;
@@ -189,7 +203,7 @@ async function navigate(name, el = null, again = null) {
 
 async function open(id, section) {
   const interview = await api('/api/interviews/' + encodeURIComponent(id));
-  history.replaceState(null,'','#interview/' + interview.id);
+  remember('interview/' + interview.id);
   current = interview;
   interviewView();
   if (section) jumpReview(section);
@@ -330,7 +344,39 @@ function activeQuestion(i, turn) {
     <p class="small space">확정한 답변은 변경할 수 없습니다.</p>`;
 }
 
+const retained = new Map();
+function retainText(interview,turn,text) {
+  if (!owns() || current.id !== interview || !text?.trim()) return;
+  retained.set(interview+'/'+turn,text);
+}
+function showRecovery() {
+  if (!owns() || !retained.size) return;
+  const main = $('.content');
+  if (!main) return;
+  for (const [key,text] of retained) {
+    if (!key.startsWith(current.id+'/')) continue;
+    const row = document.createElement('section');
+    row.className = 'card recovery';
+    row.innerHTML = '<h2>제출되지 않은 원고</h2><p>이 창에만 남아 있습니다. 필요하면 복사해 주세요. 평가에는 포함되지 않습니다.</p>' +
+      '<textarea aria-label="제출되지 않은 원고" readonly rows="3"></textarea><button type="button">원고 닫기</button>';
+    row.querySelector('textarea').value = text;
+    row.querySelector('button').onclick = () => {
+      if (confirm('이 창의 미제출 원고를 지울까요?')) { retained.delete(key); row.remove(); }
+    };
+    main.append(row);
+    toast('제출되지 않은 원고를 화면 아래에 보관했습니다.');
+  }
+}
+
 function interviewView() {
+  renderInterview();
+  showRecovery();
+}
+
+function renderInterview() {
+  // A blocked Back action must not leave a recording warning on the next question or results.
+  const message = $('#toast');
+  if (message.textContent === recordingWarning) message.hidden = true;
   const i = current;
   practice.unmount();
   clearTimeout(draftTimer);
@@ -486,10 +532,15 @@ async function startRecording() {
 
 async function action(name,el) {
   if (name === 'boot') return boot();
+  if (name === 'way-back') return goBack(() => navigate('records'));
+  if (name === 'hub') return navigate(name);
+  if (['role','assign'].includes(name) && hasAdminEdits() &&
+    !confirm('저장하지 않은 질문과 CSV 입력을 버리고 진행할까요?')) return;
   if (name === 'dev') {
     await api('/auth/dev',{ id:el.dataset.id });
     sessions?.postMessage('changed');
     await loadData();
+    remember('home',true);
     return showHome(records,me.user,status);
   }
   if (name === 'jump') return jumpReview(el.dataset.id);
@@ -511,7 +562,7 @@ async function action(name,el) {
     if (!options) return;
     device.stop();
     current = await api('/api/interviews',options);
-    history.replaceState(null,'','#interview/' + current.id);
+    remember('interview/' + current.id);
     repeat = null;
     return interviewView();
   }
@@ -621,6 +672,19 @@ async function action(name,el) {
   if (me.user.role === 'admin') return adminAction(me,api,name,el);
 }
 
+observeHistory({
+  ready:() => Boolean(me),
+  locked:() => busy || navigating,
+  openPage:async route => {
+    busy = true;
+    try {
+      if (route.startsWith('interview/')) return await navigate('open',{dataset:{id:route.slice(10)}});
+      return await navigate(route);
+    } finally { busy = false; }
+  },
+  report:toast
+});
+
 document.addEventListener('click',async event => {
   if (event.target.closest('.skip-link')) {
     event.preventDefault();
@@ -641,12 +705,13 @@ document.addEventListener('click',async event => {
     } else toast(error.message);
   } finally {
     busy = false;
-    if (el.isConnected) el.disabled = false;
+    if (el.isConnected && el.dataset.action !== 'csv-import') el.disabled = false;
+    else if (el.isConnected && $('#csv-text')?.value) el.disabled = false;
     practice.tick();
   }
 });
 window.addEventListener('beforeunload',event => {
-  if (practice.locked || recordBlob || recorder?.state === 'recording' || unsaved()) {
+  if (retained.size || hasAdminEdits() || practice.locked || recordBlob || recorder?.state === 'recording' || unsaved()) {
     event.preventDefault();
     event.returnValue = '';
   }
@@ -673,10 +738,17 @@ window.addEventListener('online',() => {
 async function boot() {
   try {
     status = await api('/api/status');
+    setHub(Boolean(status.dongseol));
     try {
       await loadData();
     } catch (error) {
       if (error.status === 401) {
+        if (status.dongseol && !location.search && !location.hash.startsWith('#login-') &&
+            Date.now() - Number(sessionStorage.dsAttempt || 0) > 15000) {
+          sessionStorage.dsAttempt = String(Date.now());
+          location.replace('/auth/google?passive=1');
+          return;
+        }
         const reason = {
           '#login-cancelled':'Google 로그인을 취소했습니다. 원할 때 다시 시도해 주세요.',
           '#login-expired':'로그인 요청이 만료되었습니다. 다시 로그인해 주세요.',
@@ -696,6 +768,7 @@ async function boot() {
     }
     const page = location.hash.slice(1);
     if (['setup','records','consent','students','admin'].includes(page)) return await navigate(page);
+    remember('home',true);
     showHome(records,me.user,status);
   } catch (error) {
     $('#app').innerHTML = `<main class="login"><h1>연습실을 불러오지 못했습니다.</h1>

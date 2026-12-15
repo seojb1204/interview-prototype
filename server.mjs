@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { makeBroker } from './dongseol.mjs';
 import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +19,6 @@ import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 
 const ROOT=path.dirname(fileURLToPath(import.meta.url));
-const hash=s=>createHash('sha256').update(s).digest('hex');
 const token=()=>randomBytes(32).toString('base64url');
 const cookie=(req,key)=>req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith(key+'='))?.slice(key.length+1);
 async function body(req,limit=1000000) { const chunks=[];let size=0;for await(const c of req){size+=c.length;requireThat(size<=limit,413,'요청 크기가 너무 큽니다. 녹음을 나누거나 텍스트를 사용하세요.');chunks.push(c);}return Buffer.concat(chunks); }
@@ -41,8 +41,30 @@ function send(res,status,data,headers={}) {
     return value;
   }));
 }
+// The deployed reviewer view contains submitted text only, including during
+// an active interview and after a feedback or administrative media update.
+function recordFor(actor, interview) {
+  if (actor.id === interview.owner) return interview;
+  const {id,owner,studentName,createdAt,mode,status,hidden,result,feedback} = interview;
+  const {airline,disclaimer,rubric,rubricVersion} = interview.settings;
+  const turns = interview.turns.map(t => {
+    const item = { id:t.id,question:t.question,parent:t.parent,answer:null };
+    if (!t.answer) return item;
+    item.answer = { skipped:t.answer.skipped,text:t.answer.skipped ? '' : t.answer.text };
+    if (!t.answer.skipped) {
+      item.audioId = t.audioId;
+      if (t.video?.key) item.video = {available:true};
+      else if (t.video?.deleted) item.video = {deleted:true};
+      item.speechAnalysis = t.speechAnalysis;
+    }
+    return item;
+  });
+  return {id,owner,studentName,createdAt,mode,status,hidden,turns,result,feedback,
+    settings:{airline,disclaimer,rubric,rubricVersion}};
+}
+
 const publicFiles = new Set([
-  '/', '/app.js', '/ui.js', '/admin.js', '/input-meter.js', '/records.js', '/review.js', '/setup.js',
+  '/', '/app.js', '/ui.js', '/admin.js', '/input-meter.js', '/navigation.js', '/records.js', '/review.js', '/setup.js',
   '/style.css', '/practice-ui.js', '/speech-analysis.js', '/video-capture.js', '/chunk-queue.js'
 ]);
 const modelAsset = /^\/vendor\/(vision_bundle\.mjs|wasm\/vision_wasm_(?:module_)?internal\.(?:js|wasm))$/;
@@ -68,13 +90,16 @@ async function sendAsset(req,res,urlPath,mediaAsset) {
   await pipeline(createReadStream(location),res);
 }
 
-export async function createApp({env=process.env,dev=false,demo=false,dbPath,provider,googleFetch=fetch}={}) {
+export async function createApp({env=process.env,dev=false,demo=false,dbPath,provider,googleFetch=fetch,brokerFetch=fetch}={}) {
   requireThat(!(env.NODE_ENV==='production' && (dev||demo)),500,'운영 환경에서는 개발 로그인을 사용할 수 없습니다.');
   requireThat(!demo || dev,500,'모의 AI는 개발 환경에서만 사용할 수 있습니다.');
   const origin=env.APP_ORIGIN||`http://127.0.0.1:${env.PORT||4173}`;
   const urlOrigin=new URL(origin); requireThat(urlOrigin.pathname==='/' && urlOrigin.origin===origin,500,'APP_ORIGIN은 경로 없는 origin이어야 합니다.');
   requireThat(!dev || ['127.0.0.1','localhost'].includes(urlOrigin.hostname),500,'개발 로그인은 루프백 주소에서만 가능합니다.');
   requireThat(env.NODE_ENV!=='production' || urlOrigin.protocol==='https:',500,'운영 환경에는 HTTPS가 필요합니다.');
+  const ds = makeBroker(env,brokerFetch);
+  const hash = value => createHash('sha256').update((ds ? 'ds:' : '') + value).digest('hex');
+  const sidCookie = ds ? '__Host-ds_interview' : 'sid';
   const filename=dbPath||path.resolve(ROOT,env.DB_PATH||(dev?'data/development.sqlite':'data/interview.sqlite'));
   if(filename!==':memory:')await mkdir(path.dirname(filename),{recursive:true});
   const store=new Store(filename);provider ||=createProvider(env,demo);const jobs=new Jobs(store,provider), oauth=new Map(), voiceJobs=new Map();
@@ -97,18 +122,18 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
   },15 * 60_000);
   releaseStaging?.unref();
   store.professorScope=env.PROFESSOR_SCOPE==='all-new'?'all-new':'assigned';
-  const secure=urlOrigin.protocol==='https:'?'; Secure':'';
+  const secure=ds || urlOrigin.protocol==='https:'?'; Secure':'';
   if(dev)for(const [id,name,role] of [['student-a','김하늘','student'],['student-b','이서윤','student'],['professor','박교수','professor'],['admin','관리자','admin']])store.addUser('dev-'+id,id+'@example.test',name,role);
   function session(req) {
-    const value=cookie(req,'sid');requireThat(value,401,'로그인이 필요합니다.');
+    const value=cookie(req,sidCookie);requireThat(value,401,'로그인이 필요합니다.');
     const s=store.db.prepare('SELECT * FROM sessions WHERE hash=? AND expires>?').get(hash(value),Date.now());requireThat(s,401,'세션이 만료되었습니다. 다시 로그인하세요.');
     requireThat(dev || !s.user.startsWith('dev-'),401,'개발 세션은 일반 실행 환경에서 사용할 수 없습니다.');
     return {...s,actor:store.user(s.user)};
   }
-  function login(res,user) {
-    const sid=token(),csrf=token();store.db.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());
-    store.db.prepare('INSERT INTO sessions VALUES(?,?,?,?)').run(hash(sid),user.id,csrf,Date.now()+8*3600000);
-    return {'Set-Cookie':`sid=${sid}; HttpOnly; SameSite=Lax; Path=/${secure}; Max-Age=28800`};
+  function login(res,user,sid=token(),ttl=28800) {
+    const csrf=token();store.db.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());
+    store.db.prepare('INSERT INTO sessions VALUES(?,?,?,?)').run(hash(sid),user.id,csrf,Date.now()+ttl*1000);
+    return {'Set-Cookie':`${sidCookie}=${sid}; HttpOnly; SameSite=Lax; Path=/${secure}; Max-Age=${ttl}`};
   }
   function sameOrigin(req) {requireThat(req.headers.origin===origin,403,'허용되지 않은 요청 출처입니다.');}
   const clearState = `oauth_state=; HttpOnly; SameSite=Lax; Path=/auth/google${secure}; Max-Age=0`;
@@ -129,15 +154,16 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         const mediaAsset = mediaEnabled && (p === '/models/selfie_segmenter.tflite' || modelAsset.test(p));
         if (mediaAsset || publicFiles.has(p)) return await sendAsset(req,res,p,mediaAsset);
       }
-      if(p==='/api/status' && method==='GET')return send(res,200,{dev,mediaEnabled,professorScope:store.professorScope,policy:POLICY,airlines:env.BANK_ENABLED==='false'?{}:AIRLINES,bankVersion:BANK_VERSION,ai:provider.status,google:Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)?'configured-unverified':'disconnected'});
+      if(p==='/api/status' && method==='GET')return send(res,200,{dev,mediaEnabled,professorScope:store.professorScope,policy:POLICY,airlines:env.BANK_ENABLED==='false'?{}:AIRLINES,bankVersion:BANK_VERSION,ai:provider.status,...(ds?{dongseol:true}:{}),google:Boolean(ds || env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)?'configured-unverified':'disconnected'});
       if(p==='/auth/dev' && method==='POST') {
         requireThat(dev && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress),404,'경로를 찾을 수 없습니다.');sameOrigin(req);
         const b=await json(req),user=store.user(b.id);requireThat(user && user.id.startsWith('dev-'),400,'개발 계정을 선택하세요.');
-        const old=cookie(req,'sid');if(old)store.db.prepare('DELETE FROM sessions WHERE hash=?').run(hash(old));
+        const old=cookie(req,sidCookie);if(old)store.db.prepare('DELETE FROM sessions WHERE hash=?').run(hash(old));
         return send(res,200,{ok:true},login(res,user));
       }
       if(p==='/auth/google' && method==='GET') {
         signInFailure = 'unavailable';
+        if (ds) return ds.begin(res,url.searchParams.get('passive') === '1',url.searchParams.get('remember') === '1');
         requireThat(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET,503,'Google 로그인 미연결: 서버 OAuth 설정이 필요합니다.');
         for(const [key,v] of oauth)if(v.expires<Date.now())oauth.delete(key);
         const state=token(),nonce=token(),verifier=token();oauth.set(state,{nonce,verifier,expires:Date.now()+600000});
@@ -146,6 +172,35 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       }
       if(p==='/auth/google/callback' && method==='GET') {
         signInFailure = 'expired';
+        if (ds) {
+          const {claims,passive} = await ds.finish(url,cookie(req,'__Host-ds_flow'));
+          signInFailure = 'failed';
+          const clearFlow = '__Host-ds_flow=; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=0';
+          res.setHeader('Cache-Control','no-store');
+          if (!claims || (passive && !store.user('google-' + claims.sub))) {
+            res.writeHead(303,{Location:'/?ds=checked','Set-Cookie':clearFlow});
+            return res.end();
+          }
+          requireThat(typeof claims.sub === 'string' && claims.sub && typeof claims.email === 'string' &&
+            claims.email && typeof claims.sid === 'string' && claims.sid &&
+            Number.isSafeInteger(claims.ttl) && claims.ttl > 0,502,'동설 로그인 정보를 확인하세요.');
+          const id = 'google-' + claims.sub;
+          const emailOwner = store.db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE AND id<>?');
+          const checkEmail = () => requireThat(!emailOwner.get(claims.email,id),409,'기존 계정 연결을 확인하세요.');
+          checkEmail();
+          const raw = token();
+          await ds.call('bind',{local:hash(raw),sid:claims.sid});
+          const headers = store.transaction(() => {
+            checkEmail();
+            const role = claims.email.toLowerCase() === env.ADMIN_EMAIL?.toLowerCase() ? 'admin' : 'student';
+            const user = store.addUser(id,claims.email,claims.name || claims.email,role);
+            const old = cookie(req,sidCookie);
+            if (old) store.db.prepare('DELETE FROM sessions WHERE hash=?').run(hash(old));
+            return login(res,user,raw,claims.ttl);
+          });
+          res.writeHead(303,{Location:'/','Set-Cookie':[headers['Set-Cookie'],clearFlow]});
+          return res.end();
+        }
         const state = url.searchParams.get('state'), pending = oauth.get(state);
         requireThat(pending && pending.expires > Date.now() && cookie(req,'oauth_state') === state,400,
           '로그인 요청이 만료되었거나 유효하지 않습니다. 처음부터 다시 시도하세요.');
@@ -160,18 +215,27 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         if (emailOwner) throw new Fault(409,'계정 정보를 확인하지 못했습니다. 관리자에게 문의하세요.');
         const name = typeof claims.name === 'string' && claims.name.trim() ? claims.name.trim().slice(0,200) : claims.email;
         const user = store.addUser(id,claims.email,name,claims.email.toLowerCase()===env.ADMIN_EMAIL?.toLowerCase()?'admin':'student');
-        const old=cookie(req,'sid');if(old)store.db.prepare('DELETE FROM sessions WHERE hash=?').run(hash(old));
+        const old=cookie(req,sidCookie);if(old)store.db.prepare('DELETE FROM sessions WHERE hash=?').run(hash(old));
         const sessionHeaders = login(res,user);
         res.writeHead(302,{ Location:'/', 'Cache-Control':'no-store',
           'Set-Cookie':[sessionHeaders['Set-Cookie'],clearState] });
         return res.end();
       }
-      const s=session(req),actor=s.actor;
+      let s=session(req);
+      if (ds) {
+        requireThat((await ds.call('check',{local:s.hash})).active === true,401,'동설 로그인이 만료되었습니다.');
+        s=session(req); // Role changes and logout can land during the broker round trip.
+      }
+      const actor=s.actor;
       res.actor=actor;
       res.student=actor.role==='student';
       if(method!=='GET') {sameOrigin(req);requireThat(req.headers['x-csrf-token']===s.csrf,403,'요청 확인 토큰이 잘못되었습니다. 페이지를 다시 여세요.');}
       if(p==='/api/me' && method==='GET')return send(res,200,{user:actor,serverNow:Date.now(),csrf:s.csrf,link:store.link(actor.id),professor:store.user(store.link(actor.id)?.professor||'')?.name});
-      if(p==='/api/logout' && method==='POST'){store.db.prepare('DELETE FROM sessions WHERE hash=?').run(s.hash);return send(res,200,{ok:true},{'Set-Cookie':`sid=; HttpOnly; SameSite=Lax; Path=/${secure}; Max-Age=0`});}
+      if(p==='/api/logout' && method==='POST') {
+        if(ds) await ds.call('logout',{local:s.hash});
+        store.db.prepare('DELETE FROM sessions WHERE hash=?').run(s.hash);
+        return send(res,200,{ok:true},{'Set-Cookie':`${sidCookie}=; HttpOnly; SameSite=Lax; Path=/${secure}; Max-Age=0`});
+      }
       if(p==='/api/questions' && method==='GET')return send(res,200,store.questions().filter(q=>actor.role!=='student'||!q.metadata));
       if(p==='/api/consent' && method==='POST'){store.consent(actor,(await json(req)).granted);return send(res,200,{ok:true});}
       if(p==='/api/interviews' && method==='GET')return send(res,200,store.summaries(actor));
@@ -181,7 +245,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       const match=p.match(/^\/api\/interviews\/([^/]+)(?:\/(draft|answer|followup|evaluate|hide|feedback|transcribe|prepare|voice-begin|voice-chunk|voice-progress|voice-finish|voice-discard|expire|video-begin|video-chunk|video-finish|video-cancel|video-delete))?$/);
       if(match) {
         const [,id,action]=match;
-        if(!action && method==='GET')return send(res,200,store.read(actor,id));
+        if(!action && method==='GET')return send(res,200,recordFor(actor,store.read(actor,id)));
         requireThat(method==='POST',405,'지원하지 않는 요청 방식입니다.');
         if(action?.startsWith('video-'))requireThat(videos,503,'영상 기능이 비활성화되었습니다.');
         if(action==='video-chunk'){videos.own(actor,id,url.searchParams.get('upload'));return send(res,200,await videos.chunk(actor,id,url.searchParams.get('upload'),Number(url.searchParams.get('seq')),await body(req,4*1024*1024)));}
@@ -226,7 +290,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
             await videos.removePrevious(actor,id,b.turnId,b.replaceForAttempt);
             return send(res,200,{ ok:true });
           }
-          return send(res,200,await videos.remove(actor,id,b.turnId));
+          return send(res,200,recordFor(actor,await videos.remove(actor,id,b.turnId)));
         }
         if(action==='prepare')return send(res,200,{interview:prepareTurn(store,actor,id,b.turnId),serverNow:Date.now()});
         if(action==='voice-progress') return send(res,200,voice.progress(actor,id,b));
@@ -249,7 +313,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         if(action==='answer')return send(res,200,store.answer(actor,id,b));
         if(action==='followup'||action==='evaluate')return send(res,200,await jobs.run(actor,id,action));
         if(action==='hide')return send(res,200,store.hide(actor,id));
-        if(action==='feedback')return send(res,200,store.feedback(actor,id,b.text,b.expected));
+        if(action==='feedback')return send(res,200,recordFor(actor,store.feedback(actor,id,b.text,b.expected)));
       }
       const audioMatch=p.match(/^\/api\/audio\/([^/]+)$/);
       if(audioMatch && method==='GET') {
@@ -313,7 +377,8 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         // Redirect to a fixed, local fragment. Never reflect OAuth codes,
         // identity claims, raw provider errors or an arbitrary return URL.
         const headers = { Location:'/#login-' + signInFailure, 'Cache-Control':'no-store' };
-        if (signInFailure !== 'expired') headers['Set-Cookie'] = clearState;
+        if (signInFailure !== 'expired') headers['Set-Cookie'] = ds
+          ? '__Host-ds_flow=; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=0' : clearState;
         res.writeHead(303,headers);
         return res.end();
       }

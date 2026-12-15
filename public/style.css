@@ -153,6 +153,13 @@ details:not(.card)+details {margin-top:10px}
 .login-grid .card {margin:0}
 .login-grid .grid {gap:10px}
 .login-button {display:block;text-align:center;text-decoration:none;margin:18px 0}
+.way-back {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.way-back:has(button:not([hidden]),.ds-link) {margin-bottom:14px}
+.way-back button {padding:8px 10px;min-height:44px}
+.ds-link {display:inline-flex;align-items:center;min-height:44px;color:var(--dark);font-weight:650}
+.way-back .ds-link {margin-left:auto}
+.login>.ds-link {margin-bottom:12px}
+.recovery textarea {margin-bottom:12px}
 
 /* Student and teaching dashboards */
 .hero {

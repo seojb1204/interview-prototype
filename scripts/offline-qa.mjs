@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../',import.meta.url));
 process.chdir(root);
 const env = { ...process.env,PLAYWRIGHT_MODULE:process.env.PLAYWRIGHT_MODULE || 'playwright' };
 for (const name of Object.keys(env)) {
-  if (/^(OPENAI_|AI_|GOOGLE_|GROQ_|AWS_|VIDEO_|TRANSCRIPTION_|FAKE_VIDEO|DB_PATH|APP_ORIGIN|ADMIN_EMAIL)/i.test(name)) delete env[name];
+  if (/^(OPENAI_|AI_|DS_|GOOGLE_|GROQ_|AWS_|VIDEO_|TRANSCRIPTION_|FAKE_VIDEO|DB_PATH|APP_ORIGIN|ADMIN_EMAIL)/i.test(name)) delete env[name];
 }
 if (!env.FFMPEG_PATH || spawnSync(env.FFMPEG_PATH,['-version'],{windowsHide:true}).status !== 0) {
   throw Error('Set FFMPEG_PATH to the local FFmpeg executable. No media checks will be skipped.');
@@ -22,7 +22,8 @@ const tests = readdirSync('tests').filter(name => name.endsWith('.test.mjs')).ma
 const stages = [
   ['syntax','scripts/check.mjs'],['unit','--test',...tests],
   ['evaluation','scripts/evaluation-check.mjs'],['speech','scripts/speech-check.mjs'],
-  ['login','scripts/login-browser-check.mjs'],['bank','scripts/browser-check.mjs'],
+  ['login','scripts/login-browser-check.mjs'],['portal','scripts/portal-browser-check.mjs'],
+  ['bank','scripts/browser-check.mjs'],
   ['practice','scripts/practice-browser-check.mjs'],['roles','scripts/roles-browser-check.mjs'],
   ['recovery','scripts/recovery-browser-check.mjs'],['resume','scripts/resume-browser-check.mjs'],
   ['screens','scripts/screen-check.mjs']

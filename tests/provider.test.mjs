@@ -3,6 +3,28 @@ import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 import { createProvider } from '../provider.mjs';
 import { POLICY } from '../policy.mjs';
+import { fixture } from '../fixtures/evaluation-fixture.mjs';
+import { cases } from '../fixtures/evaluation-ko.mjs';
+
+test('기존 항공사 면접은 운영의 0~4단계 응답을 유지하고 v2 형식과 혼용하지 않는다',async()=>{
+  const i=fixture([cases.find(row => row.id==='specific')]);
+  i.settings={...i.settings,rubricVersion:'type-aware-grouped-zero-v1'};
+  let level=2;
+  const p=createProvider({AI_PROVIDER:'openai',OPENAI_API_KEY:'offline',AI_MODEL:'offline'},false,async(_url,options)=>{
+    const request=JSON.parse(options.body);
+    assert.equal(request.text.format.name,'grouped_evaluation');
+    const schema=request.text.format.schema.properties.items.items;
+    assert.deepEqual(schema.properties.judgment.enum,[0,1,2,3,4]);
+    assert.equal(schema.properties.scores,undefined);
+    const data={items:[{turnId:i.turns[0].id,intent:4,evidenceLevel:level,structure:1,judgment:3}]};
+    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify(data)}]}]});
+  });
+  const [item]=(await p.evaluate(i)).items;
+  assert.deepEqual(item.scores,[25,12.5,5,22.5]);
+  assert.equal(item.intent,undefined);
+  level=2.5;
+  await assert.rejects(p.evaluate(i),{status:502});
+});
 
 test('데모는 환경에 키가 있어도 음성·내용·꼬리질문을 외부로 전송하지 않는다',async t => {
   t.mock.method(globalThis,'fetch',async () => { throw Error('unexpected network'); });
