@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 import { createProvider } from '../provider.mjs';
 import { POLICY } from '../policy.mjs';
@@ -16,6 +17,51 @@ test('데모는 환경에 키가 있어도 음성·내용·꼬리질문을 외�
   assert.equal((await provider.evaluate(interview)).mock,true);
   assert.equal((await provider.followup(interview,turn)).mock,true);
   assert.equal(globalThis.fetch.mock.callCount(),0);
+});
+
+test('긴 WAV는 표준 multipart로 나눠 전송하며 공급자별 필드와 바이트를 유지한다',async t => {
+  const bytes = Buffer.alloc(4*1024*1024+70001,0x56);
+  bytes.write('RIFF',0);
+  bytes.write('WAVE',8);
+  bytes.write('\\경계 테스트',65532);
+  const requests = [];
+  const server = createServer(async (incoming,res) => {
+    const parts = [];
+    for await (const part of incoming) parts.push(part);
+    requests.push({ headers:incoming.headers,bytes:Buffer.concat(parts) });
+    res.writeHead(200,{'Content-Type':'application/json'});
+    res.end(JSON.stringify({text:'합성 결과'}));
+  });
+  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  for (const name of ['openai','groq']) {
+    const model = name === 'openai' ? 'gpt-transcribe' : 'offline-model';
+    const language = name === 'openai' ? 'languages[]' : 'language';
+    const provider = createProvider({
+      OPENAI_API_KEY:'fake',GROQ_API_KEY:'fake',TRANSCRIPTION_PROVIDER:name,TRANSCRIPTION_MODEL:model
+    },false,async (_,opts) => {
+      const original = opts.body;
+      async function* check() {
+        for await (const chunk of original) {
+          assert.ok(chunk.length <= 65536);
+          yield chunk;
+        }
+      }
+      return fetch('http://127.0.0.1:' + server.address().port,{ ...opts,body:check() });
+    });
+    assert.equal(await provider.transcribe(bytes,'audio/wav'),'합성 결과');
+    const message = requests.at(-1);
+    assert.equal(message.bytes.length,Number(message.headers['content-length']));
+    assert.match(message.headers['content-type'],/^multipart\/form-data; boundary=/);
+    const form = await new Response(message.bytes,{headers:message.headers}).formData();
+    assert.deepEqual([...form.keys()],['model',language,'file']);
+    assert.equal(form.get(language),'ko');
+    assert.equal(form.get('model'),model);
+    const file = form.get('file');
+    assert.equal(file.type,'audio/wav');
+    assert.equal(file.name,'answer.wav');
+    assert.deepEqual(Buffer.from(await file.arrayBuffer()),bytes);
+  }
 });
 
 test('Groq 음성은 별도 키로 전송하고 채점·추가 질문은 OpenAI에 유지',async()=>{

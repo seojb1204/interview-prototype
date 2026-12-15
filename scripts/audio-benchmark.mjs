@@ -1,38 +1,82 @@
 // Fresh Node processes isolate peak RSS by workload. All data is newly
-// synthesized and all calls use an in-process stub. No local .env is loaded.
-import { execFileSync } from 'node:child_process';
+// synthesized. No local .env, public origin or real provider is used.
+import { execFileSync,fork } from 'node:child_process';
+import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { performance, monitorEventLoopDelay } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync,rmSync,statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { Store } from '../domain.mjs';
+import { createProvider } from '../provider.mjs';
 import { prepareTurn, beginVoice } from '../practice.mjs';
 import { VoiceSessions } from '../voice.mjs';
 
 const ffmpeg = process.env.FFMPEG_PATH;
 if (!ffmpeg) throw Error('Set FFMPEG_PATH');
 const mib = n => +(n / 1048576).toFixed(2);
-if (process.argv.length === 2) {
+const saveAudio = process.argv.includes('--retained');
+const loopback = process.argv.includes('--loopback');
+const baseline = process.argv.includes('--form-baseline');
+const multipart = loopback || baseline || process.argv.includes('--multipart');
+const flags = ['--retained','--loopback','--multipart','--form-baseline'].filter(flag => process.argv.includes(flag));
+const params = process.argv.slice(2).filter(arg => !flags.includes(arg));
+if (params.length === 0) {
   const workloads = [[90, 1], [600, 1], [600, 2]];
   const results = workloads.map(pair => JSON.parse(execFileSync(process.execPath,
-    [fileURLToPath(import.meta.url), ...pair.map(String)], { windowsHide: true, encoding: 'utf8' })));
+    [fileURLToPath(import.meta.url), ...pair.map(String), ...flags], { windowsHide: true, encoding: 'utf8' })));
   console.log(JSON.stringify({ synthetic: true, node: process.version, mockSTT: true,
-    memoryExcludesChildProcesses: true, results }, null, 2));
+    memoryExcludesChildProcesses: true, saveAudio, multipart, loopback, baseline, results }, null, 2));
 } else {
-  const [duration, concurrency] = process.argv.slice(2).map(Number);
+  const [duration, concurrency] = params.map(Number);
   assert.ok([90, 600].includes(duration) && [1, 2].includes(concurrency));
   const compressed = execFileSync(ffmpeg, ['-nostdin', '-loglevel', 'error',
     '-f', 'lavfi', '-i', 'sine=f=330:r=16000', '-t', String(duration), '-af',
     "volume=enable='lt(mod(t,4),1)':volume=0", '-c:a', 'libopus', '-b:a', '48k',
     '-threads', '1', '-f', 'webm', 'pipe:1'], { windowsHide: true, maxBuffer: 20 * 1048576 });
-  const store = new Store(':memory:');
+  const dir = saveAudio && mkdtempSync(path.join(tmpdir(),'myinterview-retained-'));
+  const file = dir ? path.join(dir,'audio.sqlite') : ':memory:';
+  const store = new Store(file);
+  const receiver = loopback && fork(new URL('./audio-sink.mjs',import.meta.url),[],{windowsHide:true});
   try {
-    let transcriptions = 0, wavSize;
-    const handler = new VoiceSessions(store, { async transcribe(bytes) {
+    let transcriptions = 0, wavBytes = 0;
+    const send = globalThis.fetch;
+    globalThis.fetch = async () => { throw Error('Unexpected network request'); };
+    const port = loopback ? (await once(receiver,'message'))[0] : null;
+    if (loopback) assert.ok(Number.isInteger(port) && port > 0 && port < 65536);
+    const transport = async (_,options) => {
+      if (loopback) return send('http://127.0.0.1:' + port + '/synthetic',options);
+      let count = 0;
+      const form = options.body instanceof FormData;
+      const body = form ? new Response(options.body).body : options.body;
+      for await (const bytes of body) count += bytes.length;
+      if (form) {
+        const fileSize = options.body.get('file').size;
+        assert.ok(count > fileSize && count < fileSize + 2048);
+      } else assert.equal(count,Number(options.headers['Content-Length']));
+      return Response.json({ text:'합성 테스트입니다.' });
+    };
+    const local = createProvider({
+      TRANSCRIPTION_PROVIDER:'groq',GROQ_API_KEY:'fixture-only',TRANSCRIPTION_MODEL:'fixture'
+    },false,transport);
+    const handler = new VoiceSessions(store, { async transcribe(bytes,mime) {
       transcriptions++;
-      wavSize = bytes.length;
+      wavBytes += bytes.length;
+      if (baseline) {
+        const form = new FormData();
+        form.set('model','fixture');
+        form.set('language','ko');
+        form.set('file',new Blob([bytes],{type:mime}),'answer.wav');
+        const r = await transport(null,{method:'POST',headers:{ Authorization:'Bearer fixture-only' },
+          body:form,redirect:'error',signal:AbortSignal.timeout(60000)});
+        assert.ok(r.ok);
+        return (await r.json()).text;
+      }
+      if (multipart) return local.transcribe(bytes,mime);
       // Exercise forming the same immutable payload as a multipart request.
       const blob = new Blob([bytes]);
-      assert.equal(blob.size, wavSize);
+      assert.equal(blob.size, bytes.length);
       return '합성 테스트입니다.';
     } }, ffmpeg);
     const jobs = [];
@@ -43,7 +87,7 @@ if (process.argv.length === 2) {
     const cpu = process.cpuUsage();
     for (let i = 0; i < concurrency; i++) {
       const user = store.addUser('s' + i, i + '@example.test', '가상 계정');
-      const record = store.start(user, { mode: 'basic', requestId: 'bench', saveAudio: false,
+      const record = store.start(user, { mode: 'basic', requestId: 'bench', saveAudio,
         practice: { prepareSeconds: 0, answerSeconds: duration } });
       const turnId = record.turns[0].id;
       prepareTurn(store, user, record.id, turnId);
@@ -61,12 +105,23 @@ if (process.argv.length === 2) {
     const end = performance.now(), cpuCost = process.cpuUsage(cpu);
     assert.equal(handler.buffers.size, 0);
     assert.equal(transcriptions, concurrency);
+    const retained = store.db.prepare('SELECT sum(length(bytes)) AS total FROM audio').get().total || 0;
+    assert.equal(retained, saveAudio ? wavBytes : 0);
     assert.ok(results.every(i => i.turns[0].speechAnalysis.status === 'estimate'));
     await new Promise(resolve => setTimeout(resolve, 25));
     delay.disable();
-    console.log(JSON.stringify({ duration, concurrency, inputMiB: mib(compressed.length), outputMiB: mib(wavSize),
+    console.log(JSON.stringify({ duration, concurrency, inputMiB: mib(compressed.length), outputMiB: mib(wavBytes/concurrency),
+      retainedMiB:mib(retained),diskMiB:dir ? mib(statSync(file).size + statSync(file+'-wal').size) : 0,
       initialMiB: mib(initial), peakMiB: mib(process.resourceUsage().maxRSS * 1024),
       uploadHandlingMs: +(finishAt-start).toFixed(1), finishMs: +(end-finishAt).toFixed(1),
       nodeCpuMs: +((cpuCost.user+cpuCost.system)/1000).toFixed(1), maxEventLoopDelayMs: +(delay.max/1e6).toFixed(1) }));
-  } finally { store.db.close(); }
+  } finally {
+    if (receiver?.connected) receiver.disconnect();
+    store.db.close();
+    if (dir) {
+      assert.equal(path.dirname(dir),tmpdir());
+      assert.ok(path.basename(dir).startsWith('myinterview-retained-'));
+      rmSync(dir,{recursive:true,force:true,maxRetries:3});
+    }
+  }
 }

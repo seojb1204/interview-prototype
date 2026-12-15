@@ -45,7 +45,30 @@ function prohibitedInference(text) {
   return /(?:목소리|음성|시선|표정|외모|영상|억양|발음|말투).{0,28}(?:성격|자신감|인격|감정|진정성|긴장|불안)|(?:지원자|본인|당신).{0,15}(?:소심한|내성적인|불안한|자신감이 부족|인격이|감정이)|합격\s*(?:확률|가능성).{0,12}\d+\s*%/u.test(text);
 }
 
-export function createProvider(env, demo=false) {
+// Build the normalized WAV upload from small views over the existing PCM
+// buffer. Blob([bytes]) would first duplicate up to 19.2 MB per student.
+// FormData remains the compatibility path for small or compressed inputs.
+function wavMultipart(bytes,model,language) {
+  const boundary = '----myinterview-' + crypto.randomUUID();
+  const field = name => '--' + boundary + '\r\nContent-Disposition: form-data; name="' + name + '"';
+  const before = Buffer.from([
+    field('model'),'',model,field(language),'','ko',
+    field('file') + '; filename="answer.wav"','Content-Type: audio/wav','',''
+  ].join('\r\n'));
+  const after = Buffer.from('\r\n--' + boundary + '--\r\n');
+  async function* chunks() {
+    yield before;
+    for (let n=0;n<bytes.byteLength;n+=65536) yield bytes.subarray(n,n+65536);
+    yield after;
+  }
+  return {
+    headers:{ 'Content-Type':'multipart/form-data; boundary=' + boundary,
+      'Content-Length':String(before.length + bytes.byteLength + after.length) },
+    body:chunks(),duplex:'half'
+  };
+}
+
+export function createProvider(env, demo=false, transport=(...args) => fetch(...args)) {
   const configured=env.AI_PROVIDER==='openai' && Boolean(env.OPENAI_API_KEY && env.AI_MODEL);
   const voiceProvider=env.TRANSCRIPTION_PROVIDER||env.AI_PROVIDER;
   const voiceKey=voiceProvider==='groq'?env.GROQ_API_KEY:voiceProvider==='openai'?env.OPENAI_API_KEY:null;
@@ -57,7 +80,16 @@ export function createProvider(env, demo=false) {
     const base=provider==='groq'?'https://api.groq.com/openai/v1/':'https://api.openai.com/v1/';
     const key=provider==='groq'?env.GROQ_API_KEY:env.OPENAI_API_KEY;
     let response;
-    try { response=await fetch(base+path,{method:'POST',headers:{Authorization:`Bearer ${key}`,...(form?{}:{'Content-Type':'application/json'})},body:form?body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(60000)}); }
+    const multipart = form && !(body instanceof FormData) ? body : null;
+    const headers = form ? multipart?.headers : { 'Content-Type':'application/json' };
+    try {
+      response = await transport(base + path,{
+        method:'POST',headers:{ Authorization:'Bearer ' + key,...headers },
+        body:multipart ? multipart.body : form ? body : JSON.stringify(body),
+        ...(multipart ? { duplex:multipart.duplex } : {}),
+        redirect:'error',signal:AbortSignal.timeout(60000)
+      });
+    }
     catch { throw new Fault(503,'AI 연결이 끊겼거나 응답 시간이 초과되었습니다. 기록은 보존됩니다.'); }
     if (!response.ok) await response.body?.cancel().catch(() => {});
     requireThat(response.ok,503,'AI 제공자가 요청을 처리하지 못했습니다. 연결 설정을 확인하고 재시도하세요.');
@@ -108,11 +140,19 @@ export function createProvider(env, demo=false) {
     },
     async transcribe(bytes,mime) {
       requireThat(voiceReady,503,'실제 음성 인식 미연결: 제공자·음성 모델·서버 키 설정이 필요합니다.');
-      const form=new FormData(); form.set('model',env.TRANSCRIPTION_MODEL);
-      form.set(voiceProvider==='openai' && env.TRANSCRIPTION_MODEL==='gpt-transcribe'?'languages[]':'language','ko');
+      const model = env.TRANSCRIPTION_MODEL;
+      const language = voiceProvider === 'openai' && model === 'gpt-transcribe' ? 'languages[]' : 'language';
       const extension=({'audio/mp4':'mp4','audio/ogg':'ogg','audio/wav':'wav','audio/webm':'webm'})[mime.split(';')[0]];
       requireThat(extension,400,'지원하지 않는 음성 형식입니다.');
-      form.set('file',new Blob([bytes],{type:mime}),`answer.${extension}`);
+      let form;
+      if (mime === 'audio/wav' && bytes.byteLength >= 4*1024*1024) {
+        form = wavMultipart(bytes,model,language);
+      } else {
+        form = new FormData();
+        form.set('model',model);
+        form.set(language,'ko');
+        form.set('file',new Blob([bytes],{type:mime}), 'answer.' + extension);
+      }
       const data=await request('audio/transcriptions',form,true,voiceProvider);
       requireThat(typeof data.text==='string' && data.text.trim() && data.text.length<=12000,502,'음성을 인식하지 못했습니다. 녹음을 다시 하거나 텍스트로 입력하세요.'); return data.text;
     }
