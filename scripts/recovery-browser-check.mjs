@@ -24,6 +24,7 @@ provider.evaluate = async interview => {
 };
 
 function instrumentDevices() {
+  Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile'});
   const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
   const test = window.testDevices = { tracks:[], deny:false };
   navigator.mediaDevices.getUserMedia = async options => {
@@ -71,9 +72,9 @@ async function recordedInterview() {
   await settings();
   await page.evaluate(() => { window.testDevices.deny = true; });
   await s.click('시작 전 카메라·마이크 점검');
-  await waitText('#test-message','권한');
+  await waitText('#test-message','오버레이');
   await page.evaluate(() => { window.testDevices.deny = false; });
-  await s.click('시작 전 카메라·마이크 점검');
+  await s.click('점검 다시 시도');
   await page.waitForFunction(() => document.querySelector('#test-preview')?.videoWidth > 0);
   assert.equal(count('voice-begin') + count('video-begin'),0);
   await s.click('점검 종료');
@@ -87,15 +88,16 @@ async function recordedInterview() {
   await waitAnswer();
   await page.evaluate(() => { window.testDevices.deny = true; });
   await s.click('녹음 시작');
-  await waitText('#practice-status','권한');
+  await waitText('#practice-status','오버레이');
   assert.equal(count('voice-begin'),0);
   await page.evaluate(() => { window.testDevices.deny = false; });
   const before = await page.evaluate(() => {
     window.testDevices.hold = true;
     return window.testDevices.tracks.length;
   });
-  await s.click('녹음 시작');
+  await s.click('녹음 다시 시도');
   await s.click('녹음 준비 취소');
+  assert.doesNotMatch(await page.locator('#practice-status').innerText(),/오버레이/);
   await waitAnswer();
   await page.evaluate(() => {
     window.testDevices.hold = false;
@@ -371,10 +373,31 @@ try {
   await page.addInitScript(instrumentDevices);
   await page.evaluate(instrumentDevices);
   await s.login('학생 A');
-  const completed = await recordedInterview();
-  await pastReview(completed);
-  await timerRecovery();
-  await releaseOnNavigation();
+  if (process.argv.includes('--permissions-only')) {
+    await settings();
+    await s.click('면접 시작하기 →');
+    await waitAnswer();
+    const deadline = current().turns[0].clock.deadline;
+    const draft = '제가 먼저 요청을 확인하겠습니다.';
+    await page.locator('#text-answer').evaluate(el => { el.open = true; });
+    await page.locator('#answer-text').fill(draft);
+    await page.evaluate(() => { window.testDevices.deny = true; });
+    await s.click('카메라·마이크 점검');
+    await waitText('#camera-status','오버레이');
+    await page.evaluate(() => { window.testDevices.deny = false; });
+    await s.click('점검 다시 시도');
+    await page.waitForFunction(() => document.querySelector('#camera-preview')?.videoWidth > 0);
+    assert.doesNotMatch(await page.locator('#camera-status').innerText(),/오버레이/);
+    assert.equal(await page.locator('#answer-text').inputValue(),draft);
+    assert.equal(current().turns[0].clock.deadline,deadline);
+    assert.equal(count('voice-begin') + count('video-begin'),0);
+    step('미리보기 권한 재시도 후 초안과 기존 마감 유지, 녹음·영상 전송 없음');
+  } else {
+    const completed = await recordedInterview();
+    await pastReview(completed);
+    await timerRecovery();
+    await releaseOnNavigation();
+  }
   s.check();
   console.log(JSON.stringify({ passed:true,mockTranscripts:calls,mockEvaluations:evaluations }));
 } catch (error) {

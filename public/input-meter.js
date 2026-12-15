@@ -4,6 +4,29 @@ export function stopTracks(stream) {
   for (const track of stream?.getTracks() || []) track.stop();
 }
 
+// Only a failed permission request can trigger this hint. Playback and
+// recorder errors can also be named NotAllowedError.
+export async function requestDevice(constraints, action) {
+  const button = $('[data-action="'+action+'"]');
+  if (button?.dataset.retryOriginal) {
+    button.textContent = button.dataset.retryOriginal;
+    delete button.dataset.retryOriginal;
+  }
+  try {
+    return await navigator.mediaDevices.getUserMedia(constraints);
+  } catch (error) {
+    if (!['NotAllowedError','SecurityError'].includes(error?.name)) throw error;
+    if (button?.isConnected) {
+      button.dataset.retryOriginal = button.textContent;
+      button.textContent = action === 'voice-start' || action === 'record' ? '녹음 다시 시도' : '점검 다시 시도';
+    }
+    const device = constraints.video ? '카메라와 마이크' : '마이크';
+    const hint = /Android/i.test(navigator.userAgent)
+      ? ' 채팅 버블이나 화면 위에 떠 있는 버튼(오버레이)을 닫고 다시 시도하세요.' : '';
+    throw Object.assign(Error(device + ' 사이트 권한을 허용해 주세요.' + hint), { permissionFailure:true });
+  }
+}
+
 export function deviceError(error, camera = false) {
   const device = camera ? '카메라와 마이크' : '마이크';
   if (['NotAllowedError','SecurityError'].includes(error?.name)) {
@@ -62,9 +85,9 @@ export class DeviceCheck {
     $('[data-action="test-device"]').hidden = true;
     message.textContent = '장치 권한을 확인해 주세요.';
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await requestDevice({
         audio:true, video:camera ? { width:{ ideal:640 }, height:{ ideal:360 }, facingMode:'user' } : false
-      });
+      },'test-device');
       if (this.generation !== session || !message.isConnected || document.hidden) {
         stopTracks(stream);
         return;

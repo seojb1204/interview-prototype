@@ -3,7 +3,7 @@ import { $, esc, btn, stateName, modeName, shell, loginView, toast, providerNoti
 import { initialFilter, showHome, showRecords, showStudents } from './records.js';
 import { mediaDetails, bindMedia, showReview, jumpReview } from './review.js';
 import { repeatSettings, showSetup, startOptions } from './setup.js';
-import { DeviceCheck, stopTracks, deviceError } from './input-meter.js';
+import { DeviceCheck, stopTracks, deviceError, requestDevice } from './input-meter.js';
 import { showAdmin, adminAction, hasAdminEdits } from './admin.js';
 import { setHub } from './ui.js';
 import { observeHistory, remember, forgetHistory, goBack, hubURL } from './navigation.js';
@@ -500,7 +500,7 @@ async function startRecording() {
   await saveDraft();
   globalThis.speechSynthesis?.cancel();
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    stream = await requestDevice({ audio:true },'record');
     const mime = ['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
     recorder = new MediaRecorder(stream,mime ? { mimeType:mime } : {});
     const chunks = [];

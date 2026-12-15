@@ -1,5 +1,5 @@
 import { $, btn } from './ui.js';
-import { deviceError, stopTracks } from './input-meter.js';
+import { deviceError, stopTracks, requestDevice } from './input-meter.js';
 import { ChunkQueue } from './chunk-queue.js';
 
 const MiB = 1024*1024;
@@ -47,7 +47,7 @@ export class VideoCapture {
     </section>`;
   }
 
-  async preview() {
+  async preview(action = 'camera-preview') {
     const mode = $('#background-mode')?.value || this.mode;
     const quality = $('#camera-quality')?.value || this.quality;
     if (this.active && this.mode === mode && this.quality === quality && this.input.getTracks().every(t => t.readyState === 'live')) {
@@ -61,13 +61,13 @@ export class VideoCapture {
     const profile = this.profile = cameraProfile({ mobile, effect:mode !== 'original', quality });
     const valid = () => this.generation === generation && !document.hidden;
     try {
-      const input = await navigator.mediaDevices.getUserMedia({
+      const input = await requestDevice({
         audio:true, video:{
           facingMode:'user', width:{ ideal:profile.width, max:profile.width },
           height:{ ideal:profile.height, max:profile.height },
           frameRate:{ ideal:profile.fps, max:profile.fps }
         }
-      });
+      },action);
       if (!valid()) { stopTracks(input); throw Error('카메라 점검이 중단되었습니다.'); }
       this.input = input;
       if (!input.getAudioTracks().length || !input.getVideoTracks().length) throw Error('카메라와 마이크 연결을 확인하세요.');
@@ -94,6 +94,7 @@ export class VideoCapture {
       return this.output;
     } catch (error) {
       if (this.generation === generation) this.close();
+      if (error.permissionFailure) throw error;
       if (mode !== 'original' && !['NotAllowedError','NotFoundError','NotReadableError'].includes(error.name)) {
         throw Error('배경 처리를 시작하지 못했습니다. 저용량으로 다시 점검하거나 영상 없이 답변하세요.');
       }

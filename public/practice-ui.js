@@ -1,7 +1,7 @@
 import { VideoCapture } from './video-capture.js';
 import { ChunkQueue } from './chunk-queue.js';
 import { $, btn } from './ui.js';
-import { deviceError, levelMeter, stopTracks } from './input-meter.js';
+import { deviceError, levelMeter, stopTracks, requestDevice } from './input-meter.js';
 
 const action = name => $('[data-action="' + name + '"]');
 const base = id => '/api/interviews/' + id;
@@ -444,7 +444,7 @@ export class PracticeUI {
         reject(Error('장치 준비를 취소했습니다. 권한을 확인하거나 글로 답변하세요.'));
       };
     });
-    const granted = (useVideo ? this.video.preview() : navigator.mediaDevices.getUserMedia({ audio:true }))
+    const granted = (useVideo ? this.video.preview('voice-start') : requestDevice({ audio:true },'voice-start'))
       .then(stream => {
         if (abandoned) { stopTracks(stream); throw Error('취소한 장치 요청입니다.'); }
         return useVideo ? new MediaStream(stream.getAudioTracks()) : stream;
