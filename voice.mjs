@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { requireThat } from './domain.mjs';
 import { currentTurn, pendingVoice } from './practice.mjs';
 import { normalizeAudio, analyzeNormalized } from './audio-processing.mjs';
+import { transcriptMeasures } from './public/speech-analysis.js';
 
 const MiB = 1024 * 1024;
 const formats = ['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/wav'];
@@ -77,16 +78,21 @@ export class VoiceSessions {
     t.voice.processing = true;
     this.store.save(i);
     try{
-      let bytes=Buffer.concat(v.parts.map(p=>p.bytes)),mime=v.mime,normalized;
-      if(this.ffmpeg){const max=t.clock?Math.min(610,(t.clock.deadline-t.voice.startedAt)/1000):610;normalized=await normalizeAudio(bytes,max,this.ffmpeg);bytes=normalized.bytes;mime=normalized.mime;}
-      const preliminary=normalized?analyzeNormalized(normalized,''):null;
-      requireThat(preliminary?.reason!=='음성 입력이 너무 작거나 없습니다.',422,'음성 입력이 너무 작거나 없습니다. 다시 녹음하세요.');
-      const transcript=await this.provider.transcribe(bytes,mime);
+      const chunks = v.parts.map(p => p.bytes);
+      const max = t.clock ? Math.min(610, (t.clock.deadline - t.voice.startedAt) / 1000) : 610;
+      const normalized = this.ffmpeg ? await normalizeAudio(chunks, max, this.ffmpeg) : null;
+      const bytes = normalized?.bytes || Buffer.concat(chunks);
+      const mime = normalized?.mime || v.mime;
+      const preliminary = normalized ? analyzeNormalized(normalized, '') : null;
+      requireThat(preliminary?.code !== 'quiet', 422, '음성 입력이 너무 작거나 없습니다. 다시 녹음하세요.');
+      const transcript = await this.provider.transcribe(bytes, mime);
       requireThat(typeof transcript==='string'&&transcript.trim()&&transcript.length<=12000,502,'음성을 인식하지 못했습니다. 다시 시도하거나 재녹음하세요.');
       ({i,t}=this.check(actor,id,b.turnId,b.attemptId));requireThat(t.draftVersion===baseVersion,409,'다른 창에서 답변이 변경되었습니다. 저장된 답변을 확인하세요.');
       t.transcriptionVersion=(t.transcriptionVersion||0)+1;t.transcripts||=[];t.transcripts.push({version:t.transcriptionVersion,text:transcript,at:new Date().toISOString()});
       t.originalTranscript=transcript;t.draft=transcript;t.draftVersion++;t.voice.processing=false;
-      t.speechAnalysis=normalized?analyzeNormalized(normalized,transcript):{version:1,status:'unavailable',reason:'서버 음성 분석기가 아직 설정되지 않았습니다.',pronunciation:'unvalidated'};
+      t.speechAnalysis = preliminary
+        ? { ...preliminary, ...transcriptMeasures(transcript, preliminary.status === 'estimate' ? preliminary.duration : 0) }
+        : { version: 2, status: 'unavailable', reason: '서버 음성 분석기가 아직 설정되지 않았습니다.', pronunciation: 'unvalidated' };
       const review=i.settings.practice?.reviewTranscript&&(!t.clock||Date.now()<t.clock.deadline);
       t.voice.status=review?'review':'complete';
       this.store.transaction(()=>{
