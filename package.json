@@ -17,6 +17,7 @@
     "qa:audio": "node scripts/audio-benchmark.mjs",
     "qa:preview": "node scripts/qa-app.mjs",
     "qa:screens": "node scripts/screen-check.mjs",
+    "qa:login": "node scripts/login-browser-check.mjs",
     "qa:roles": "node scripts/roles-browser-check.mjs",
     "qa:recovery": "node scripts/recovery-browser-check.mjs",
     "qa:camera": "node scripts/camera-benchmark.mjs",

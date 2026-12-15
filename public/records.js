@@ -96,7 +96,8 @@ export function showHome(records, user, status) {
       ${btn('피드백 읽기 →','open','quiet',dataId(latestFeedback.id) + ' data-section="comments"')}</div>` : ''}
     <section class="card record-card"><div class="row section-header"><h2>최근 연습 기록</h2>
       ${btn('전체 보기 →','records','quiet','data-category="all"')}</div>
-      ${list(records.slice(0,4), user, status)}
+      ${student && !records.length ? '<p class="empty">첫 연습을 시작하면 이곳에서 답변과 피드백을 다시 볼 수 있어요.</p>' :
+        list(records.slice(0,4), user, status)}
     </section>`, user, 'home');
 }
 

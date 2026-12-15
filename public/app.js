@@ -11,11 +11,13 @@ let recordFilter = initialFilter(), studentFilter = initialFilter();
 let busy = false, draftTimer, saveQueue = Promise.resolve(), navigating = false;
 let recorder, stream, recordBlob, recordingTurn;
 const device = new DeviceCheck();
+const sessions = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('myinterview-session') : null;
 const nextTurn = () => current?.turns.find(t => !t.answer);
 const owns = () => Boolean(me && current?.owner === me.user.id);
 const path = (action = '') => '/api/interviews/' + encodeURIComponent(current.id) + action;
 
 async function api(url, data, mime) {
+  const csrf = me?.csrf;
   let response;
   try {
     response = await fetch(url, {
@@ -31,6 +33,8 @@ async function api(url, data, mime) {
       '서버에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요.');
   }
   const value = await response.json().catch(() => null);
+  if (csrf && me?.csrf !== csrf) throw Error('로그인 정보가 변경되었습니다. 화면을 다시 확인하세요.');
+  if (response.status === 401 && me && url !== '/api/logout') endExpiredSession();
   if (!response.ok || value === null) {
     const message = response.status === 401 ? '로그인 시간이 만료되었습니다. 다시 로그인하세요.' :
       value?.error || (response.status === 413 ? '파일이 너무 큽니다.' : '요청을 완료하지 못했습니다. 잠시 후 다시 시도하세요.');
@@ -49,7 +53,10 @@ const practice = new PracticeUI({
 async function loadData() {
   const next = await api('/api/me');
   const items = await api('/api/interviews');
-  if (me && me.user.id !== next.user.id) clearSession();
+  if (me && (me.user.id !== next.user.id || me.user.role !== next.user.role)) {
+    endExpiredSession();
+    throw Error('다른 창에서 계정이 변경되었습니다. 다시 로그인하세요.');
+  }
   me = next;
   records = items.sort((a,b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -63,10 +70,35 @@ function clearSession() {
   device.stop();
   practice.reset();
   globalThis.speechSynthesis?.cancel();
-  recordBlob = null;
+  if (recorder) {
+    recorder.onstop = recorder.ondataavailable = recorder.onerror = null;
+    if (recorder.state === 'recording') recorder.stop();
+  }
+  stopTracks(stream);
+  recordBlob = recordingTurn = recorder = stream = null;
   sessionStorage.removeItem('recording');
   history.replaceState(null,'','#');
 }
+
+function endExpiredSession() {
+  clearSession();
+  loginView(status,'로그인이 만료되었거나 다른 창에서 계정이 변경되었습니다. 다시 로그인하세요.');
+}
+
+async function verifySession() {
+  if (!me || navigating) return;
+  const active = me;
+  try {
+    const latest = await api('/api/me');
+    if (me !== active) return;
+    if (latest.user.id !== active.user.id || latest.user.role !== active.user.role) endExpiredSession();
+    else me = latest;
+  } catch {
+    // The API closes an expired session. A transient network failure must
+    // leave unsent recordings and drafts in this tab.
+  }
+}
+if (sessions) sessions.onmessage = verifySession;
 
 function consentView() {
   const granted = Boolean(me.link?.consent);
@@ -120,8 +152,9 @@ async function navigate(name, el = null, again = null) {
   try {
     await leave();
     if (name === 'logout') {
-      await api('/api/logout',{});
+      await api('/api/logout',{}).catch(error => { if (error.status !== 401) throw error; });
       clearSession();
+      sessions?.postMessage('changed');
       return loginView(status);
     }
     await loadData();
@@ -382,6 +415,7 @@ async function action(name,el) {
   if (name === 'boot') return boot();
   if (name === 'dev') {
     await api('/auth/dev',{ id:el.dataset.id });
+    sessions?.postMessage('changed');
     await loadData();
     return showHome(records,me.user,status);
   }
@@ -520,6 +554,7 @@ window.addEventListener('pagehide',() => {
 window.addEventListener('pageshow',e => { if (e.persisted) location.reload(); });
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) device.stop();
+  else void verifySession();
   if (document.hidden && recorder?.state === 'recording') recorder.stop();
 });
 window.addEventListener('offline',() => toast('연결이 끊겼습니다. 저장이 끝날 때까지 이 화면을 유지하세요.'));
@@ -534,9 +569,19 @@ async function boot() {
     try {
       await loadData();
     } catch (error) {
-      if (error.status === 401) return loginView(status);
+      if (error.status === 401) {
+        const reason = {
+          '#login-cancelled':'Google 로그인을 취소했습니다. 원할 때 다시 시도해 주세요.',
+          '#login-expired':'로그인 요청이 만료되었습니다. 다시 로그인해 주세요.',
+          '#login-failed':'계정을 확인하지 못했습니다. 다시 시도하거나 관리자에게 문의해 주세요.',
+          '#login-unavailable':'지금은 Google 로그인을 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+        }[location.hash];
+        if (reason) history.replaceState(null,'','/');
+        return loginView(status,reason);
+      }
       throw error;
     }
+    sessions?.postMessage('changed');
     const id = location.hash.match(/^#interview\/([\w-]+)$/)?.[1];
     if (id) {
       try { return await open(id); }

@@ -77,7 +77,9 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
     return {'Set-Cookie':`sid=${sid}; HttpOnly; SameSite=Lax; Path=/${secure}; Max-Age=28800`};
   }
   function sameOrigin(req) {requireThat(req.headers.origin===origin,403,'허용되지 않은 요청 출처입니다.');}
+  const clearState = `oauth_state=; HttpOnly; SameSite=Lax; Path=/auth/google${secure}; Max-Age=0`;
   const server=http.createServer(async(req,res)=>{
+    let signInFailure;
     res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     res.setHeader('Permissions-Policy',`microphone=(self), camera=${mediaEnabled?'(self)':'()'}`);
@@ -98,21 +100,34 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         return send(res,200,{ok:true},login(res,user));
       }
       if(p==='/auth/google' && method==='GET') {
+        signInFailure = 'unavailable';
         requireThat(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET,503,'Google 로그인 미연결: 서버 OAuth 설정이 필요합니다.');
         for(const [key,v] of oauth)if(v.expires<Date.now())oauth.delete(key);
         const state=token(),nonce=token(),verifier=token();oauth.set(state,{nonce,verifier,expires:Date.now()+600000});
         const q=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:origin+'/auth/google/callback',response_type:'code',scope:'openid email profile',state,nonce,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'});
-        res.writeHead(302,{Location:'https://accounts.google.com/o/oauth2/v2/auth?'+q,'Set-Cookie':`oauth_state=${state}; HttpOnly; SameSite=Lax; Path=/auth/google${secure}; Max-Age=600`});return res.end();
+        res.writeHead(302,{'Cache-Control':'no-store',Location:'https://accounts.google.com/o/oauth2/v2/auth?'+q,'Set-Cookie':`oauth_state=${state}; HttpOnly; SameSite=Lax; Path=/auth/google${secure}; Max-Age=600`});return res.end();
       }
       if(p==='/auth/google/callback' && method==='GET') {
-        const state=url.searchParams.get('state'),pending=oauth.get(state);oauth.delete(state);
-        requireThat(pending && pending.expires>Date.now() && cookie(req,'oauth_state')===state && url.searchParams.get('code'),400,'로그인 요청이 만료되었거나 유효하지 않습니다. 처음부터 다시 시도하세요.');
+        signInFailure = 'expired';
+        const state = url.searchParams.get('state'), pending = oauth.get(state);
+        requireThat(pending && pending.expires > Date.now() && cookie(req,'oauth_state') === state,400,
+          '로그인 요청이 만료되었거나 유효하지 않습니다. 처음부터 다시 시도하세요.');
+        oauth.delete(state);
+        signInFailure = url.searchParams.get('error') === 'access_denied' ? 'cancelled' : 'failed';
+        requireThat(url.searchParams.get('code') && !url.searchParams.get('error'),400,'Google 로그인이 완료되지 않았습니다.');
         const data=await googleJson('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({code:url.searchParams.get('code'),client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:origin+'/auth/google/callback',grant_type:'authorization_code',code_verifier:pending.verifier})},googleFetch);
         const jwks=await googleJson('https://www.googleapis.com/oauth2/v3/certs',{},googleFetch);
         const claims=verifyGoogleToken(data.id_token,jwks.keys,{clientId:env.GOOGLE_CLIENT_ID,nonce:pending.nonce});
-        const id='google-'+claims.sub,user=store.addUser(id,claims.email,claims.name||claims.email,claims.email.toLowerCase()===env.ADMIN_EMAIL?.toLowerCase()?'admin':'student');
+        const id = 'google-' + claims.sub;
+        const emailOwner = store.db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE AND id<>?').get(claims.email,id);
+        if (emailOwner) throw new Fault(409,'계정 정보를 확인하지 못했습니다. 관리자에게 문의하세요.');
+        const name = typeof claims.name === 'string' && claims.name.trim() ? claims.name.trim().slice(0,200) : claims.email;
+        const user = store.addUser(id,claims.email,name,claims.email.toLowerCase()===env.ADMIN_EMAIL?.toLowerCase()?'admin':'student');
         const old=cookie(req,'sid');if(old)store.db.prepare('DELETE FROM sessions WHERE hash=?').run(hash(old));
-        res.writeHead(302,{Location:'/',...login(res,user)});return res.end();
+        const sessionHeaders = login(res,user);
+        res.writeHead(302,{ Location:'/', 'Cache-Control':'no-store',
+          'Set-Cookie':[sessionHeaders['Set-Cookie'],clearState] });
+        return res.end();
       }
       const s=session(req),actor=s.actor;
       res.actor=actor;
@@ -226,7 +241,20 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         }
       }
       throw new Fault(404,'경로를 찾을 수 없습니다.');
-    } catch(e) {if(!res.headersSent)send(res,e instanceof Fault?e.status:500,{error:e instanceof Fault?e.message:'서버 처리에 실패했습니다. 저장된 기록을 확인한 뒤 다시 시도하세요.'});else res.end();}
+    } catch(e) {
+      if (res.headersSent) return res.end();
+      if (signInFailure && req.headers.accept?.includes('text/html')) {
+        // Redirect to a fixed, local fragment. Never reflect OAuth codes,
+        // identity claims, raw provider errors or an arbitrary return URL.
+        const headers = { Location:'/#login-' + signInFailure, 'Cache-Control':'no-store' };
+        if (signInFailure !== 'expired') headers['Set-Cookie'] = clearState;
+        res.writeHead(303,headers);
+        return res.end();
+      }
+      send(res,e instanceof Fault ? e.status : 500,{
+        error:e instanceof Fault ? e.message : '서버 처리에 실패했습니다. 저장된 기록을 확인한 뒤 다시 시도하세요.'
+      });
+    }
   });
   return {server,store,jobs,origin,close:async()=>{
     clearInterval(releaseUnusedAudio);
