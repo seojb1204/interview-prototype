@@ -11,7 +11,7 @@ import { AIRLINES, BANK_VERSION } from './question-bank.mjs';
 import { verifyGoogleToken, googleJson } from './google-auth.mjs';
 import {prepareTurn,beginVoice,discardVoice,expireTurn,writable} from './practice.mjs';
 import {VoiceSessions} from './voice.mjs';
-import {LocalObjects,S3Objects} from './object-store.mjs';
+import {LocalObjects,S3Objects,byteRange} from './object-store.mjs';
 import {VideoUploads} from './video.mjs';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
@@ -21,7 +21,7 @@ const hash=s=>createHash('sha256').update(s).digest('hex');
 const token=()=>randomBytes(32).toString('base64url');
 const cookie=(req,key)=>req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith(key+'='))?.slice(key.length+1);
 async function body(req,limit=1000000) { const chunks=[];let size=0;for await(const c of req){size+=c.length;requireThat(size<=limit,413,'요청 크기가 너무 큽니다. 녹음을 나누거나 텍스트를 사용하세요.');chunks.push(c);}return Buffer.concat(chunks); }
-async function json(req) {try{return JSON.parse((await body(req)).toString()||'{}');}catch(e){if(e instanceof Fault)throw e;throw new Fault(400,'JSON 입력이 잘못되었습니다.');}}
+async function json(req) {try{const data=JSON.parse((await body(req)).toString()||'{}');requireThat(data && typeof data==='object' && !Array.isArray(data),400,'요청 내용을 확인하세요.');return data;}catch(e){if(e instanceof Fault)throw e;throw new Fault(400,'JSON 입력이 잘못되었습니다.');}}
 function send(res,status,data,headers={}) {res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(JSON.stringify(data,res.student?(_key,value)=>value?.metadata?{...value,metadata:undefined,source:'',example:undefined,questionId:undefined}:value:undefined));}
 export async function createApp({env=process.env,dev=false,demo=false,dbPath,provider,googleFetch=fetch}={}) {
   requireThat(!(env.NODE_ENV==='production' && (dev||demo)),500,'운영 환경에서는 개발 로그인을 사용할 수 없습니다.');
@@ -104,10 +104,10 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       if(p==='/api/logout' && method==='POST'){store.db.prepare('DELETE FROM sessions WHERE hash=?').run(s.hash);return send(res,200,{ok:true},{'Set-Cookie':`sid=; HttpOnly; SameSite=Lax; Path=/${secure}; Max-Age=0`});}
       if(p==='/api/questions' && method==='GET')return send(res,200,store.questions().filter(q=>actor.role!=='student'||!q.metadata));
       if(p==='/api/consent' && method==='POST'){store.consent(actor,(await json(req)).granted);return send(res,200,{ok:true});}
-      if(p==='/api/interviews' && method==='GET')return send(res,200,store.list(actor).map(i=>({id:i.id,owner:i.owner,studentName:i.studentName,createdAt:i.createdAt,mode:i.mode,status:i.status,hidden:i.hidden,score:i.result?.score,mock:i.result?.mock})));
+      if(p==='/api/interviews' && method==='GET')return send(res,200,store.summaries(actor));
       if(p==='/api/interviews' && method==='POST'){const b=await json(req);requireThat(!b.practice?.video||mediaEnabled,503,'영상 저장 기능은 아직 운영에 활성화되지 않았습니다.');requireThat(env.BANK_ENABLED!=='false'||b.airline===undefined,503,'항공사 질문은행 점검 중입니다. 기존 질문으로 연습해 주세요.');return send(res,201,store.start(actor,b));}
       const mediaMatch=p.match(/^\/api\/interviews\/([^/]+)\/video\/([^/]+)$/);
-      if(mediaMatch&&method==='GET'){requireThat(videos,503,'영상 기능이 비활성화되었습니다.');const i=store.read(actor,mediaMatch[1]),t=i.turns.find(t=>t.id===mediaMatch[2]);requireThat(t?.video?.key,404,'보관된 영상이 없습니다.');const r=await objects.get(t.video.key,req.headers.range);res.writeHead(r.status,{'Content-Type':t.video.mime,'Cache-Control':'no-store',...r.headers});await pipeline(r.body instanceof Readable?r.body:Readable.fromWeb(r.body),res);return;}
+      if(mediaMatch&&method==='GET'){requireThat(videos,503,'영상 기능이 비활성화되었습니다.');const i=store.read(actor,mediaMatch[1]),t=i.turns.find(t=>t.id===mediaMatch[2]);requireThat(t?.video?.key,404,'보관된 영상이 없습니다.');if(req.headers.range)byteRange(t.video.bytes,req.headers.range);const r=await objects.get(t.video.key,req.headers.range);res.writeHead(r.status,{'Content-Type':t.video.mime,'Cache-Control':'no-store','Cross-Origin-Resource-Policy':'same-origin',...r.headers});await pipeline(r.body instanceof Readable?r.body:Readable.fromWeb(r.body),res);return;}
       const match=p.match(/^\/api\/interviews\/([^/]+)(?:\/(draft|answer|followup|evaluate|hide|feedback|transcribe|prepare|voice-begin|voice-chunk|voice-finish|voice-discard|expire|video-begin|video-chunk|video-finish|video-cancel|video-delete))?$/);
       if(match) {
         const [,id,action]=match;
@@ -156,12 +156,30 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       }
       const audioMatch=p.match(/^\/api\/audio\/([^/]+)$/);
       if(audioMatch && method==='GET') {
-        const a=store.db.prepare('SELECT * FROM audio WHERE id=?').get(audioMatch[1]);requireThat(a,404,'녹음이 없습니다.');store.read(actor,a.interview);
-        res.writeHead(200,{'Content-Type':a.mime,'Cache-Control':'no-store'});return res.end(Buffer.from(a.bytes));
+        const key = audioMatch[1];
+        const a = store.db.prepare('SELECT interview,mime,length(bytes) AS size FROM audio WHERE id=?').get(key);
+        requireThat(a,404,'녹음이 없습니다.');
+        store.read(actor,a.interview);
+        const { status, start, end, headers } = byteRange(a.size, req.headers.range);
+        // Only materialize the authorized range. Node can send a Uint8Array directly.
+        const { bytes } = store.db.prepare('SELECT substr(bytes,?,?) AS bytes FROM audio WHERE id=?')
+          .get(start + 1, end - start + 1, key);
+        res.writeHead(status, { ...headers, 'Content-Type':a.mime, 'Cache-Control':'no-store',
+          'Cross-Origin-Resource-Policy':'same-origin' });
+        return res.end(bytes);
       }
       if(p==='/api/professor/students' && method==='GET') {
         requireThat(['professor','admin'].includes(actor.role),403,'교수자 권한이 필요합니다.');
-        const list=store.list(actor);return send(res,200,[...new Set(list.map(i=>i.owner))].map(id=>{const records=list.filter(i=>i.owner===id);return {id,name:store.user(id)?.name,count:records.length,last:records.map(i=>i.createdAt).sort().at(-1)};}));
+        const students = new Map();
+        for (const i of store.summaries(actor)) {
+          if (!students.has(i.owner)) {
+            students.set(i.owner, { id: i.owner, name: store.user(i.owner)?.name, count: 0, last: i.createdAt });
+          }
+          const entry = students.get(i.owner);
+          entry.count++;
+          if (entry.last < i.createdAt) entry.last = i.createdAt;
+        }
+        return send(res, 200, [...students.values()]);
       }
       if(p.startsWith('/api/admin/')) {
         requireThat(actor.role==='admin',403,'관리자 권한이 필요합니다.');

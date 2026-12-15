@@ -5,12 +5,28 @@ import path from 'node:path';
 import {requireThat} from './domain.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex'),hmac=(k,s)=>createHmac('sha256',k).update(s).digest();
 const safe=k=>{requireThat(/^[a-f0-9-]{36}$/.test(k),400,'잘못된 영상 식별자입니다.');return k;};
+export function byteRange(size, range) {
+  let start = 0, end = size - 1, status = 200;
+  const headers = { 'content-length': String(size), 'accept-ranges': 'bytes' };
+  if (range !== undefined) {
+    const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+    requireThat(m && (m[1] || m[2]) && m.slice(1).every(x => Number.isSafeInteger(Number(x))),
+      416, '재생 범위가 잘못되었습니다.');
+    start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+    end = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
+    requireThat(start <= end && start < size, 416, '재생 범위를 벗어났습니다.');
+    status = 206;
+    headers['content-range'] = 'bytes ' + start + '-' + end + '/' + size;
+    headers['content-length'] = String(end - start + 1);
+  }
+  return { status, headers, start, end };
+}
+
 export class LocalObjects{
   constructor(root){this.root=root;}
   async put(key,file){await mkdir(this.root,{recursive:true,mode:0o700});await copyFile(file,path.join(this.root,safe(key)));}
-  async get(key,range){const file=path.join(this.root,safe(key));let size;try{size=(await stat(file)).size;}catch{throw Object.assign(Error('영상을 찾을 수 없습니다.'),{status:404});}
-    let start=0,end=size-1,status=200;const headers={'content-length':String(size),'accept-ranges':'bytes'};
-    if(range){const m=/^bytes=(\d*)-(\d*)$/.exec(range);requireThat(m&&(m[1]||m[2]),416,'재생 범위가 잘못되었습니다.');start=m[1]?Number(m[1]):Math.max(0,size-Number(m[2]));end=m[1]&&m[2]?Math.min(size-1,Number(m[2])):size-1;requireThat(start<=end&&start<size,416,'재생 범위를 벗어났습니다.');status=206;headers['content-range']=`bytes ${start}-${end}/${size}`;headers['content-length']=String(end-start+1);}
+  async get(key,range){const file=path.join(this.root,safe(key));let size;try{size=(await stat(file)).size;}catch{requireThat(false,404,'영상을 찾을 수 없습니다.');}
+    const { start, end, status, headers } = byteRange(size, range);
     return {status,headers,body:createReadStream(file,{start,end})};}
   async delete(key){await unlink(path.join(this.root,safe(key))).catch(e=>{if(e.code!=='ENOENT')throw e;});}
 }
@@ -25,7 +41,12 @@ export class S3Objects{
     const names=Object.keys(headers).sort(),canonical=names.map(n=>`${n}:${headers[n]}\n`).join(''),scope=`${day}/${this.region}/s3/aws4_request`;
     const stringToSign=`AWS4-HMAC-SHA256\n${stamp}\n${scope}\n${hash(`${method}\n${uri}\n\n${canonical}\n${names.join(';')}\n${digest}`)}`;
     const signing=hmac(hmac(hmac(hmac('AWS4'+this.secret,day),this.region),'s3'),'aws4_request');headers.authorization=`AWS4-HMAC-SHA256 Credential=${this.key}/${scope}, SignedHeaders=${names.join(';')}, Signature=${createHmac('sha256',signing).update(stringToSign).digest('hex')}`;
-    const r=await fetch(`https://${host}${uri}`,{method,headers,body:file?createReadStream(file):undefined,...(file?{duplex:'half'}:{}),signal:AbortSignal.timeout(120000)});requireThat(r.ok,503,'영상 저장소 요청에 실패했습니다. 다시 시도하세요.');return r;
+    const r=await fetch(`https://${host}${uri}`,{method,headers,body:file?createReadStream(file):undefined,...(file?{duplex:'half'}:{}),signal:AbortSignal.timeout(120000)});if (!r.ok) {
+      await r.body?.cancel();
+      if (method === 'GET' && r.status === 404) requireThat(false, 404, '저장된 영상을 찾을 수 없습니다.');
+      requireThat(false, 503, '영상 저장소 요청에 실패했습니다. 다시 시도하세요.');
+    }
+    return r;
   }
   async put(key,file){const r=await this.request('PUT',key,{file});await r.arrayBuffer();}
   async get(key,range){const r=await this.request('GET',key,{range});const headers={};for(const k of ['content-length','content-range','accept-ranges'])if(r.headers.has(k))headers[k]=r.headers.get(k);return {status:r.status,headers,body:r.body};}

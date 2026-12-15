@@ -8,9 +8,28 @@ export class Fault extends Error { constructor(status, message) { super(message)
 export function requireThat(ok, status, message) { if (!ok) throw new Fault(status, message); }
 export const now = () => new Date().toISOString();
 export function str(v, max = 12000) { requireThat(typeof v === 'string' && v.length <= max, 400, '입력 형식을 확인해 주세요.'); return v.trim(); }
+// One small projection per interview. Keep answers, feedback text, drafts,
+// transcripts and storage keys out of list queries. Authorization is never cached.
+function summarize(i) {
+  const roots = i.turns.filter(t => !t.parent);
+  return {
+    id: i.id, owner: i.owner, studentName: i.studentName, createdAt: i.createdAt,
+    mode: i.mode, status: i.status, hidden: Boolean(i.hidden), score: i.result?.score,
+    mock: i.result?.mock, airline: i.settings.airline, questionStyle: i.settings.questionStyle,
+    rootCount: roots.length, answeredCount: roots.filter(t => t.answer?.text).length,
+    submittedCount: roots.filter(t => t.answer).length,
+    videoCount: i.turns.filter(t => t.video?.key).length,
+    feedbackCount: i.feedback?.length || 0,
+    // Used for filtering only. Never part of the public list contract.
+    visibility: i.visibility, professor: i.professor, consentEpoch: i.consentEpoch,
+    authors: (i.feedback || []).map(f => f.author)
+  };
+}
+
 export class Store {
   constructor(path) {
     this.db = new DatabaseSync(path);
+    this.catalog = new Map();
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
       CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT, role TEXT);
       CREATE TABLE IF NOT EXISTS links(student TEXT PRIMARY KEY REFERENCES users(id), professor TEXT REFERENCES users(id), epoch TEXT, consent INTEGER DEFAULT 0);
@@ -36,14 +55,44 @@ export class Store {
         this.db.prepare('INSERT INTO meta VALUES(?,?)').run('seed', '1');
       });
     }
-    // One server process owns this SQLite file. Interrupted jobs keep immutable input.
-    for (const i of this.all()) if (['evaluating', 'following'].includes(i.status)) {
-      i.status = i.status === 'evaluating' ? 'evaluation_failed' : 'followup_failed';
-      i.error = '서버가 중단되었습니다. 저장된 답변으로 재시도할 수 있습니다.'; this.save(i);
+    // This SQLite file is owned by a single server process. Stream startup
+    // recovery so even long interviews are not all materialized at once.
+    const interrupted = [];
+    for (const row of this.db.prepare('SELECT data FROM interviews').iterate()) {
+      const i = JSON.parse(row.data);
+      this.catalog.set(i.id, summarize(i));
+      if (['evaluating', 'following'].includes(i.status) || i.turns.some(t => t.voice?.processing)) {
+        interrupted.push(i.id);
+      }
     }
-    for(const i of this.all()){let changed=false;for(const t of i.turns)if(t.voice?.processing){t.voice.processing=false;t.voice.status='failed';changed=true;}if(changed)this.save(i);}
+    for (const id of interrupted) {
+      const i = this.get(id);
+      if (['evaluating', 'following'].includes(i.status)) {
+        i.status = i.status === 'evaluating' ? 'evaluation_failed' : 'followup_failed';
+        i.error = '서버가 중단되었습니다. 저장된 답변으로 재시도할 수 있습니다.';
+      }
+      for (const t of i.turns) if (t.voice?.processing) {
+        t.voice.processing = false;
+        t.voice.status = 'failed';
+      }
+      this.save(i);
+    }
   }
-  transaction(fn) { this.db.exec('BEGIN IMMEDIATE'); try { const r = fn(); this.db.exec('COMMIT'); return r; } catch(e) { this.db.exec('ROLLBACK'); throw e; } }
+  transaction(fn) {
+    this.db.exec('BEGIN IMMEDIATE');
+    this.stagedSummaries = new Map();
+    try {
+      const result = fn();
+      this.db.exec('COMMIT');
+      for (const [id, item] of this.stagedSummaries) this.catalog.set(id, item);
+      return result;
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    } finally {
+      this.stagedSummaries = null;
+    }
+  }
   user(id) { return this.db.prepare('SELECT * FROM users WHERE id=?').get(id); }
   addUser(id, email, name, role = 'student') {
     this.db.prepare('INSERT INTO users VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name').run(id, email, name, role); return this.user(id);
@@ -81,16 +130,37 @@ export class Store {
   }
   all() { return this.db.prepare('SELECT data FROM interviews').all().map(r=>JSON.parse(r.data)); }
   get(id) { const r = this.db.prepare('SELECT data FROM interviews WHERE id=?').get(id); requireThat(r,404,'기록을 찾을 수 없습니다.'); return JSON.parse(r.data); }
-  save(i) { this.db.prepare('INSERT INTO interviews VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(i.id,i.owner,JSON.stringify(i)); return i; }
-  allowed(actor, i) {
+  save(i) {
+    const entry = summarize(i);
+    this.db.prepare('INSERT INTO interviews VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data')
+      .run(i.id, i.owner, JSON.stringify(i));
+    (this.stagedSummaries || this.catalog).set(i.id, entry);
+    return i;
+  }
+  allowed(actor, i, links) {
     if (actor.role === 'admin' || actor.id === i.owner) return true;
     if(actor.role==='professor'&&this.professorScope==='all-new'&&i.visibility==='all-professors-v1')return true;
-    const l = this.link(i.owner);
-    return actor.role === 'professor' && l?.professor === actor.id && Boolean(l.consent) && l.epoch === i.consentEpoch && i.professor === actor.id;
+    if (actor.role !== 'professor') return false;
+    const l = links ? links.get(i.owner) : this.link(i.owner);
+    return l?.professor === actor.id && Boolean(l.consent) && l.epoch === i.consentEpoch && i.professor === actor.id;
   }
   read(actor,id) { const i = this.get(id); requireThat(this.allowed(actor,i),403,'이 기록에 접근할 권한이 없습니다.'); if(actor.role==='admin') this.audit(actor.id,'read-interview',id); return i; }
   own(actor,id) { const i=this.get(id); requireThat(i.owner===actor.id,403,'본인의 면접만 수정할 수 있습니다.'); return i; }
-  list(actor) { if(actor.role==='admin') this.audit(actor.id,'list-interviews','all'); return this.all().filter(i=>this.allowed(actor,i) && !(actor.role==='student' && i.hidden)); }
+  summaries(actor) {
+    if (actor.role === 'admin') this.audit(actor.id, 'list-interviews', 'all');
+    const links = actor.role === 'professor'
+      ? new Map(this.db.prepare('SELECT * FROM links WHERE professor=? AND consent=1')
+        .all(actor.id).map(row => [row.student, row])) : null;
+    const result = [];
+    for (const item of this.catalog.values()) {
+      if (!this.allowed(actor, item, links) || (actor.role === 'student' && item.hidden)) continue;
+      const { visibility, professor, consentEpoch, authors, ...publicItem } = item;
+      if (actor.role !== 'student') publicItem.myFeedback = authors.includes(actor.id);
+      result.push(publicItem);
+    }
+    return result;
+  }
+  list(actor) { return this.summaries(actor).map(i => this.get(i.id)); }
   questions() { return this.db.prepare('SELECT q.*, m.data AS metadata FROM questions q LEFT JOIN question_metadata m ON m.question=q.id ORDER BY m.data IS NOT NULL, q.rowid').all().map(q=>({...q,metadata:q.metadata?JSON.parse(q.metadata):null})); }
   putQuestion(actor, b) {
     requireThat(actor.role==='admin',403,'관리자 권한이 필요합니다.');
@@ -105,7 +175,9 @@ export class Store {
     requireThat(actor.role==='student',403,'학생 계정으로 면접을 시작하세요.');
     requireThat(['basic','followup'].includes(b.mode) && typeof b.saveAudio==='boolean',400,'면접 설정을 확인하세요.');
     const requestId=str(b.requestId,100); requireThat(requestId,400,'요청 ID가 필요합니다.');
-    const existing=this.all().find(i=>i.owner===actor.id && i.requestId===requestId); if(existing) return existing;
+    const existing = this.db.prepare("SELECT id FROM interviews WHERE owner=? AND json_extract(data, '$.requestId')=? LIMIT 1")
+      .get(actor.id, requestId);
+    if (existing) return this.get(existing.id);
     const bankMode=b.airline!==undefined;
     let qs=this.questions().filter(q=>!q.metadata);
     if(bankMode){

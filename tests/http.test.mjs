@@ -21,6 +21,38 @@ async function harness(provider,dev=true,env={}) {
   return {app,client,origin};
 }
 
+test('HTTP: 보관 음성 부분 재생도 동의·세션·소유권 조건을 따르고 범위를 확인한다', async t => {
+  const provider = createProvider({}, true);
+  provider.transcribe = async () => '합성 음성의 모의 인식 결과';
+  const { app, client } = await harness(provider);
+  t.after(() => app.close());
+  const student = await client('student-a'), other = await client('student-b');
+  const teacher = await client('professor'), admin = await client('admin'), guest = await client();
+  await admin('/api/admin/assign', { student: 'dev-student-a', professor: 'dev-professor' });
+  await student('/api/consent', { granted: true });
+  const i = (await student('/api/interviews', { requestId: 'range', mode: 'basic', saveAudio: true })).body;
+  const recorded = await student('/api/interviews/' + i.id + '/transcribe?turn=' + i.turns[0].id,
+    Buffer.from('0123456789'), { raw: true });
+  const path = '/api/audio/' + recorded.body.turns[0].audioId;
+  const read = (user, range) => user(path, undefined, { headers: { Range: range } });
+  const part = await read(teacher, 'bytes=2-5');
+  assert.equal(part.status, 206);
+  assert.equal(part.body, '2345');
+  assert.equal(part.headers.get('content-range'), 'bytes 2-5/10');
+  assert.equal(part.headers.get('cache-control'), 'no-store');
+  assert.equal((await read(student, 'bytes=-4')).body, '6789');
+  assert.equal((await read(student, 'bytes=8-')).body, '89');
+  for (const invalid of ['bytes=12-16', 'bytes=-0', 'bytes=2-1', 'bytes=0-1,4-5']) {
+    assert.equal((await read(student, invalid)).status, 416);
+  }
+  assert.equal((await read(guest, 'bytes=1-2')).status, 401);
+  assert.equal((await read(other, 'bytes=1-2')).status, 403);
+  await student('/api/consent', { granted: false });
+  assert.equal((await read(teacher, 'bytes=1-2')).status, 403);
+  await student('/api/logout', {});
+  assert.equal((await read(student, 'bytes=1-2')).status, 401);
+});
+
 test('HTTP: 전체 교수자 신규 공개·영상 인증/범위 요청/삭제·세션 권한 해제',async()=>{
  const {app,client}=await harness(undefined,true,{MEDIA_ENABLED:'true',PROFESSOR_SCOPE:'all-new'});try{
   const a=await client('student-a'),b=await client('student-b'),p=await client('professor'),admin=await client('admin'),guest=await client();
