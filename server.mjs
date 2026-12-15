@@ -1,5 +1,6 @@
 import http from 'node:http';
-import { readFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +41,33 @@ function send(res,status,data,headers={}) {
     return value;
   }));
 }
+const publicFiles = new Set([
+  '/', '/app.js', '/ui.js', '/admin.js', '/input-meter.js', '/records.js', '/review.js', '/setup.js',
+  '/style.css', '/practice-ui.js', '/speech-analysis.js', '/video-capture.js', '/chunk-queue.js'
+]);
+const modelAsset = /^\/vendor\/(vision_bundle\.mjs|wasm\/vision_wasm_(?:module_)?internal\.(?:js|wasm))$/;
+
+// Only called for the explicit asset names above. Never read an entire 15 MB
+// WASM module for every simultaneous student or cache a private recording here.
+async function sendAsset(req,res,urlPath,mediaAsset) {
+  const file = urlPath === '/' ? 'index.html' : urlPath.slice(1);
+  const location = file.startsWith('vendor/')
+    ? path.join(ROOT,'node_modules/@mediapipe/tasks-vision',file.slice(7))
+    : path.join(ROOT,'public',file);
+  const { mtimeMs,size } = await stat(location);
+  const tag = 'W/"' + size.toString(16) + '-' + mtimeMs.toString(16) + '"';
+  const content = {
+    '.js':'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8',
+    '.css':'text/css; charset=utf-8', '.html':'text/html; charset=utf-8', '.wasm':'application/wasm'
+  }[path.extname(file)] || 'application/octet-stream';
+  res.setHeader('Cache-Control',mediaAsset ? 'public,max-age=86400' : 'no-cache');
+  res.setHeader('ETag',tag);
+  if (req.headers['if-none-match'] === tag) { res.writeHead(304); return res.end(); }
+  res.writeHead(200,{ 'Content-Type':content,'Content-Length':size });
+  if (req.method === 'HEAD') return res.end();
+  await pipeline(createReadStream(location),res);
+}
+
 export async function createApp({env=process.env,dev=false,demo=false,dbPath,provider,googleFetch=fetch}={}) {
   requireThat(!(env.NODE_ENV==='production' && (dev||demo)),500,'운영 환경에서는 개발 로그인을 사용할 수 없습니다.');
   requireThat(!demo || dev,500,'모의 AI는 개발 환경에서만 사용할 수 있습니다.');
@@ -87,10 +115,13 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       requireThat(req.headers.host===urlOrigin.host,403,'허용되지 않은 호스트입니다.');
       const url=new URL(req.url,origin), p=url.pathname, method=req.method;
       if(p==='/healthz' && method==='GET') {store.db.prepare('SELECT 1').get();return send(res,200,{status:'ok'});}
-      if(method==='GET'&&mediaEnabled&&(p==='/models/selfie_segmenter.tflite'||/^\/vendor\/(vision_bundle.mjs|wasm\/vision_wasm_(?:module_)?internal\.(?:js|wasm))$/.test(p))){const file=p.startsWith('/vendor/')?path.join(ROOT,'node_modules/@mediapipe/tasks-vision',p.slice(8)):path.join(ROOT,'public',p);res.writeHead(200,{'Content-Type':p.endsWith('.mjs')||p.endsWith('.js')?'text/javascript':p.endsWith('.wasm')?'application/wasm':'application/octet-stream','Cache-Control':'public,max-age=86400'});return res.end(await readFile(file));}
-      if(method==='GET' && ['/','/app.js','/ui.js','/admin.js','/input-meter.js','/records.js','/review.js','/setup.js','/style.css','/practice-ui.js','/speech-analysis.js','/video-capture.js','/chunk-queue.js'].includes(p)) {
-        const file=p==='/'?'index.html':p.slice(1), type=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html';
-        res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'});res.end(await readFile(path.join(ROOT,'public',file)));return;
+      if (method === 'GET' || method === 'HEAD') {
+        if (p === '/favicon.ico') {
+          res.writeHead(204,{ 'Cache-Control':'public,max-age=86400' });
+          return res.end();
+        }
+        const mediaAsset = mediaEnabled && (p === '/models/selfie_segmenter.tflite' || modelAsset.test(p));
+        if (mediaAsset || publicFiles.has(p)) return await sendAsset(req,res,p,mediaAsset);
       }
       if(p==='/api/status' && method==='GET')return send(res,200,{dev,mediaEnabled,professorScope:store.professorScope,policy:POLICY,airlines:env.BANK_ENABLED==='false'?{}:AIRLINES,bankVersion:BANK_VERSION,ai:provider.status,google:Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)?'configured-unverified':'disconnected'});
       if(p==='/auth/dev' && method==='POST') {
@@ -236,7 +267,19 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
           if(p==='/api/admin/csv-preview')return send(res,200,csvPreview(b.csv));
           if(p==='/api/admin/csv-import') {
             const rows=csvPreview(b.csv);requireThat(rows.length && rows.every(r=>!r.errors.length),400,'오류를 모두 수정한 후 가져오세요.');
-            let added=0;store.transaction(()=>{for(const row of rows)if(!store.questions().some(q=>q.text===row.text && q.source===row.source)){store.putQuestion(actor,row);added++;}});return send(res,200,{added});
+            const added = store.transaction(() => {
+              const key = q => JSON.stringify([q.text,q.source]);
+              const existing = new Set(store.questions().map(key));
+              let count = 0;
+              for (const row of rows) {
+                if (existing.has(key(row))) continue;
+                store.putQuestion(actor,row);
+                existing.add(key(row));
+                count++;
+              }
+              return count;
+            });
+            return send(res,200,{added});
           }
         }
       }

@@ -20,6 +20,7 @@
     "qa:login": "node scripts/login-browser-check.mjs",
     "qa:roles": "node scripts/roles-browser-check.mjs",
     "qa:recovery": "node scripts/recovery-browser-check.mjs",
+    "qa:assets": "node scripts/asset-benchmark.mjs",
     "qa:camera": "node scripts/camera-benchmark.mjs",
     "qa:av": "node scripts/av-check.mjs"
   },

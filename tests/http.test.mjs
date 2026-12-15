@@ -21,6 +21,43 @@ async function harness(provider,dev=true,env={}) {
   return {app,client,origin};
 }
 
+test('HTTP: 앱과 배경 파일만 조건부 스트리밍하며 계정과 미디어 응답은 캐시하지 않는다', async t => {
+  const { app,origin,client } = await harness(undefined,true,{ MEDIA_ENABLED:'true' });
+  t.after(() => app.close());
+  for (const path of ['/','/app.js','/style.css','/practice-ui.js','/vendor/vision_bundle.mjs',
+    '/models/selfie_segmenter.tflite','/vendor/wasm/vision_wasm_internal.wasm']) {
+    const url = origin + path;
+    const initial = await fetch(url,{ method:'HEAD' });
+    assert.equal(initial.status,200);
+    const length = Number(initial.headers.get('content-length'));
+    assert.ok(length > 100);
+    if (path.endsWith('.wasm')) assert.equal(initial.headers.get('content-type'),'application/wasm');
+    assert.equal((await initial.arrayBuffer()).byteLength,0);
+    const data = await fetch(url);
+    assert.equal((await data.arrayBuffer()).byteLength,length);
+    assert.equal((await fetch(url,{ headers:{ 'If-None-Match':initial.headers.get('etag') } })).status,304);
+  }
+  const user = await client('student-a');
+  assert.equal((await user('/api/me')).headers.get('cache-control'),'no-store');
+  assert.equal((await user('/api/interviews')).headers.get('etag'),null);
+  assert.equal((await user('/vendor/package.json')).status,404);
+  assert.equal((await user('/server.mjs')).status,404);
+});
+
+test('HTTP: CSV 250행은 질문 목록을 한 번만 읽고 재등록 시 중복을 건너뛴다', async t => {
+  const { app,client } = await harness();
+  t.after(() => app.close());
+  const admin = await client('admin');
+  const csv = ['text,category,source,example',...Array.from({length:250},(_,n) => '질문' + n + ',공통,사례,true')].join('\n');
+  let scans = 0;
+  const questions = app.store.questions.bind(app.store);
+  app.store.questions = () => { scans++; return questions(); };
+  assert.equal((await admin('/api/admin/csv-import',{ csv })).body.added,250);
+  assert.equal(scans,1);
+  assert.equal((await admin('/api/admin/csv-import',{ csv })).body.added,0);
+  assert.equal(scans,2);
+});
+
 test('HTTP: 보관 음성 부분 재생도 동의·세션·소유권 조건을 따르고 범위를 확인한다', async t => {
   const provider = createProvider({}, true);
   provider.transcribe = async () => '합성 음성의 모의 인식 결과';
