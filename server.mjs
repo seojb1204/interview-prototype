@@ -69,7 +69,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       const url=new URL(req.url,origin), p=url.pathname, method=req.method;
       if(p==='/healthz' && method==='GET') {store.db.prepare('SELECT 1').get();return send(res,200,{status:'ok'});}
       if(method==='GET'&&mediaEnabled&&(p==='/models/selfie_segmenter.tflite'||/^\/vendor\/(vision_bundle.mjs|wasm\/vision_wasm_(?:module_)?internal\.(?:js|wasm))$/.test(p))){const file=p.startsWith('/vendor/')?path.join(ROOT,'node_modules/@mediapipe/tasks-vision',p.slice(8)):path.join(ROOT,'public',p);res.writeHead(200,{'Content-Type':p.endsWith('.mjs')||p.endsWith('.js')?'text/javascript':p.endsWith('.wasm')?'application/wasm':'application/octet-stream','Cache-Control':'public,max-age=86400'});return res.end(await readFile(file));}
-      if(method==='GET' && ['/','/app.js','/style.css','/practice-ui.js','/speech-analysis.js','/video-capture.js'].includes(p)) {
+      if(method==='GET' && ['/','/app.js','/ui.js','/admin.js','/input-meter.js','/records.js','/review.js','/setup.js','/style.css','/practice-ui.js','/speech-analysis.js','/video-capture.js'].includes(p)) {
         const file=p==='/'?'index.html':p.slice(1), type=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html';
         res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'});res.end(await readFile(path.join(ROOT,'public',file)));return;
       }

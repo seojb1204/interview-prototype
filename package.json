@@ -14,7 +14,10 @@
     "qa:evaluation": "node scripts/evaluation-check.mjs",
     "qa:records": "node --expose-gc scripts/record-benchmark.mjs",
     "qa:speech": "node scripts/speech-check.mjs",
-    "qa:audio": "node scripts/audio-benchmark.mjs"
+    "qa:audio": "node scripts/audio-benchmark.mjs",
+    "qa:preview": "node scripts/qa-app.mjs",
+    "qa:screens": "node scripts/screen-check.mjs",
+    "qa:roles": "node scripts/roles-browser-check.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.3.0"

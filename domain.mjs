@@ -171,6 +171,23 @@ export class Store {
     this.db.prepare('INSERT INTO questions VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET text=excluded.text,category=excluded.category,source=excluded.source,example=excluded.example').run(id,text,category,source,+b.example);
     this.audit(actor.id,'question-write',id); return id;
   }
+  repeatQuestions(actor, b) {
+    const repeat = b.repeat;
+    requireThat(repeat && !Array.isArray(repeat) && b.questionIds === undefined, 400, '다시 연습할 기록만 선택해 주세요.');
+    const previous = this.own(actor, str(repeat.interviewId, 100));
+    requireThat(previous.status === 'complete', 409, '평가가 끝난 면접만 다시 연습할 수 있습니다.');
+    requireThat(previous.settings.airline === b.airline && previous.settings.questionStyle === b.questionStyle,
+      400, '이전 면접과 동일한 질문 구성을 사용해 주세요.');
+    const roots = previous.turns.filter(t => !t.parent);
+    const first = roots.find(t => t.id === repeat.firstTurnId);
+    requireThat(first, 400, '다시 연습할 원질문을 선택해 주세요.');
+    // Question snapshots only. The new attempt gets fresh IDs, sharing settings,
+    // media choices and clocks. Follow-ups depend on the new answers.
+    return [first, ...roots.filter(t => t !== first)].map(t => ({
+      id: t.questionId, text: t.question, source: t.source, example: t.example,
+      category: t.category, metadata: t.metadata
+    }));
+  }
   start(actor,b) {
     requireThat(actor.role==='student',403,'학생 계정으로 면접을 시작하세요.');
     requireThat(['basic','followup'].includes(b.mode) && typeof b.saveAudio==='boolean',400,'면접 설정을 확인하세요.');
@@ -179,17 +196,19 @@ export class Store {
       .get(actor.id, requestId);
     if (existing) return this.get(existing.id);
     const bankMode=b.airline!==undefined;
-    let qs=this.questions().filter(q=>!q.metadata);
+    let qs;
+    if (b.repeat !== undefined) qs = this.repeatQuestions(actor, b);
+    else if (!bankMode) qs = this.questions().filter(q => !q.metadata);
     if(bankMode){
       requireThat(Object.hasOwn(AIRLINES,b.airline) && ['past','variant','mixed'].includes(b.questionStyle),400,'항공사와 출제 방식을 확인하세요.');
       requireThat(!b.questionIds?.length,400,'항공사 면접은 시스템이 5문항을 선택합니다.');
-      qs=selectBank(this.questions(),b.airline,b.questionStyle);
+      qs ??= selectBank(this.questions(),b.airline,b.questionStyle);
       requireThat(qs.length===5,409,'선택한 방식의 질문이 부족합니다. 다른 출제 방식을 선택하세요.');
     } else
     if (b.questionIds?.length) {
       requireThat(Array.isArray(b.questionIds) && new Set(b.questionIds).size===b.questionIds.length,400,'중복 질문을 선택할 수 없습니다.');
       qs=b.questionIds.map(id=>qs.find(q=>q.id===id)); requireThat(qs.every(Boolean),400,'질문을 다시 선택하세요.');
-    } else { for(let j=qs.length-1;j>0;j--) { const k=randomInt(j+1); [qs[j],qs[k]]=[qs[k],qs[j]]; } qs=qs.slice(0,POLICY.questionCount); }
+    } else if (!b.repeat) { for(let j=qs.length-1;j>0;j--) { const k=randomInt(j+1); [qs[j],qs[k]]=[qs[k],qs[j]]; } qs=qs.slice(0,POLICY.questionCount); }
     requireThat(qs.length,400,'등록된 질문이 없습니다.');
     const l=this.link(actor.id), i={id:randomUUID(),requestId,owner:actor.id,studentName:actor.name,createdAt:now(),mode:b.mode,saveAudio:b.saveAudio,
       aiProcessing:'automatic-v1',professor:l?.consent?l.professor:null,consentEpoch:l?.consent?l.epoch:null,
