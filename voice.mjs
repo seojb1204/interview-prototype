@@ -75,13 +75,8 @@ export class VoiceSessions {
     if (t.answer || t.voice.status === 'review') return i;
     const key = b.attemptId;
     if (this.jobs.has(key)) return this.jobs.get(key);
-    requireThat(this.jobs.size < 2, 503, '다른 음성을 처리 중입니다. 잠시 후 같은 녹음으로 다시 시도하세요.');
-    const job = this.execute(actor, id, b);
-    this.jobs.set(key, job);
-    try { return await job; } finally { this.jobs.delete(key); }
-  }
-  async execute(actor,id,b){
-    let {i,t}=this.check(actor,id,b.turnId,b.attemptId);const v=this.buffers.get(b.attemptId);
+    requireThat(pendingVoice(currentTurn(i,b.turnId)),409,'녹음 시도가 변경되었습니다.');
+    const v = this.buffers.get(key);
     requireThat(v&&v.parts.length===b.parts&&v.size>0,409,'녹음 전송이 완료되지 않았습니다. 같은 녹음으로 다시 시도하세요.');
     // Only the video corresponding to this exact attempt may accompany its
     // transcript. In review mode an earlier take can already have a video.
@@ -91,6 +86,14 @@ export class VoiceSessions {
     requireThat(t.draftVersion === baseVersion, 409, '다른 창에서 답변이 변경되었습니다. 저장된 답변을 확인하세요.');
     v.sealed = true;
     v.at = Date.now();
+    // Even if all decoder slots are occupied, a fully submitted take is safe
+    // to resume after a refresh. Partial streams never reach this point.
+    requireThat(this.jobs.size < 2, 503, '다른 음성을 처리 중입니다. 잠시 후 같은 녹음으로 다시 시도하세요.');
+    const job = this.execute(actor,id,b,{i,t,v,baseVersion});
+    this.jobs.set(key,job);
+    try { return await job; } finally { this.jobs.delete(key); }
+  }
+  async execute(actor,id,b,{i,t,v,baseVersion}){
     t.voice.processing = true;
     this.store.save(i);
     try{

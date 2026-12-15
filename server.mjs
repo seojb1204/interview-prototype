@@ -249,7 +249,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         if(action==='answer')return send(res,200,store.answer(actor,id,b));
         if(action==='followup'||action==='evaluate')return send(res,200,await jobs.run(actor,id,action));
         if(action==='hide')return send(res,200,store.hide(actor,id));
-        if(action==='feedback')return send(res,200,store.feedback(actor,id,b.text));
+        if(action==='feedback')return send(res,200,store.feedback(actor,id,b.text,b.expected));
       }
       const audioMatch=p.match(/^\/api\/audio\/([^/]+)$/);
       if(audioMatch && method==='GET') {

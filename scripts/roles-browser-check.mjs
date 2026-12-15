@@ -1,6 +1,51 @@
 import assert from 'node:assert/strict';
 import { startQaApp } from './qa-app.mjs';
-import { localChrome, localPage, failOnce } from './qa-browser.mjs';
+import { localChrome, localPage, failOnce, loseReplyOnce } from './qa-browser.mjs';
+
+async function verifyFeedbackConflict(p,comment) {
+  const second = await p.context.newPage();
+  second.setDefaultTimeout(7000);
+  second.on('pageerror', error => p.errors.push(error.message));
+  await second.setViewportSize({width:390,height:844});
+  await second.goto(p.page.url());
+  const field = second.locator('#feedback');
+  await field.fill('다른 창에서 편집한 피드백입니다.');
+  const first = p.page.locator('#feedback');
+  const update = comment + ' 한 문장으로 정리하세요.';
+  await first.fill(update);
+  await p.click('피드백 저장');
+  await p.page.locator('.comment').filter({ hasText:'한 문장으로' }).waitFor();
+  const save = () => second.getByRole('button',{name:'피드백 저장',exact:true}).click();
+  await save();
+  const panel = second.locator('#feedback-conflict');
+  await panel.waitFor();
+  assert.equal(await panel.locator('.answer').innerText(),update);
+  assert.equal(await field.inputValue(),'다른 창에서 편집한 피드백입니다.');
+  assert.equal(await second.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
+  await panel.evaluate(el => el.scrollIntoView({block:'center'}));
+  await second.screenshot({path:'test-results/flows/feedback-conflict-390.png',animations:'disabled'});
+  await second.getByRole('button',{name:'내 입력으로 계속 편집'}).click();
+  assert.equal(await field.inputValue(),'다른 창에서 편집한 피드백입니다.');
+  assert.equal(await second.locator('.comment p').innerText(),update);
+  const combined = update + ' 다음 연습 때 다시 확인하겠습니다.';
+  await field.fill(combined);
+  await loseReplyOnce(second,'**/feedback');
+  await save();
+  await second.locator('#toast').filter({hasText:'네트워크'}).waitFor();
+  await save();
+  await second.locator('.comment').filter({hasText:combined}).waitFor();
+  await first.fill('저장되면 안 되는 오래된 입력');
+  await p.click('피드백 저장');
+  await p.wait('#feedback-conflict');
+  p.confirm(false);
+  await p.click('저장된 피드백 불러오기');
+  assert.equal(await first.inputValue(),'저장되면 안 되는 오래된 입력');
+  p.confirm();
+  await p.click('저장된 피드백 불러오기');
+  assert.equal(await first.inputValue(),combined);
+  assert.equal(await p.page.locator('.comment').count(),1);
+  await second.close();
+}
 
 async function verifyRoles(app, browser) {
   const s = await localPage(browser,app.origin,{ viewport:{ width:390,height:844 } });
@@ -39,10 +84,7 @@ async function verifyRoles(app, browser) {
   await p.click('피드백 저장');
   await p.wait('.comment');
   assert.match(await p.page.locator('.comment').innerText(),/<합성>/);
-  await field.fill(comment + ' 한 문장으로 정리하세요.');
-  await p.click('피드백 저장');
-  await p.page.locator('.comment').filter({ hasText:'한 문장으로' }).waitFor();
-  assert.equal(await p.page.locator('.comment').count(),1);
+  await verifyFeedbackConflict(p,comment);
   await p.screenshot('feedback');
   await p.click('기록 목록으로');
   await p.wait('#record-category');
@@ -188,5 +230,5 @@ try {
   const app = await startQaApp();
   try { await verifyRoles(app,browser); } finally { await app.close(); }
   await verifyConsent(browser);
-  console.log(JSON.stringify({ passed:true, flows:['feedback','filters','repeat','hide','roles','questions','revoke','logout'] }));
+  console.log(JSON.stringify({ passed:true, flows:['feedback','concurrent feedback','lost feedback response','filters','repeat','hide','roles','questions','revoke','logout'] }));
 } finally { await browser.close(); }

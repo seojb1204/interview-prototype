@@ -240,10 +240,18 @@ export class Store {
     return this.save(i);
   }
   hide(actor,id) { const i=this.own(actor,id); i.hidden=true; return this.save(i); }
-  feedback(actor,id,text) {
+  feedback(actor,id,text,expected = null) {
     const i=this.read(actor,id); requireThat(['admin','professor'].includes(actor.role) && i.status==='complete',403,'완료한 면접에만 교수자 피드백을 남길 수 있습니다.');
     text=str(text,10000); requireThat(text,400,'피드백을 입력하세요.');
-    i.feedback=i.feedback.filter(f=>f.author!==actor.id); i.feedback.push({author:actor.id,name:actor.name,text,at:now()}); return this.save(i);
+    const previous = i.feedback.find(f => f.author === actor.id);
+    // A lost response may be retried after the write. Never replace a different
+    // edit based on an old copy. Pre-version feedback used its creation time.
+    if (previous?.text === text) return i;
+    requireThat(previous ? expected != null && expected === (previous.version ?? previous.at) : expected === null,
+      409,'다른 창에서 피드백을 변경했습니다. 저장된 내용과 비교해 주세요.');
+    i.feedback = i.feedback.filter(f => f.author !== actor.id);
+    i.feedback.push({author:actor.id,name:actor.name,text,at:now(),version:randomUUID()});
+    return this.save(i);
   }
 }
 

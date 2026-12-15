@@ -543,15 +543,45 @@ async function action(name,el) {
     bindMedia();
     return toast('영상을 삭제했습니다.');
   }
+  if (name === 'feedback-load' || name === 'feedback-keep') {
+    const field = $('#feedback'), latest = $('#feedback-conflict').snapshot;
+    if (!latest || latest.id !== current.id) return;
+    const keep = name === 'feedback-keep';
+    if (!keep && !confirm('이 창의 입력을 버리고 저장된 피드백을 불러올까요?')) return;
+    const text = field.value;
+    current = latest;
+    interviewView();
+    if (keep) {
+      $('#feedback').value = text;
+      toast('이 창의 입력을 유지했습니다. 확인 후 저장하면 기존 피드백을 바꿉니다.');
+    }
+    jumpReview('comments');
+    return;
+  }
   if (name === 'feedback') {
     const field = $('#feedback');
     if (!field.value.trim()) { field.focus(); throw Error('피드백을 입력하세요.'); }
     field.readOnly = true;
     try {
-      current = await api(path('/feedback'),{ text:field.value });
+      const own = current.feedback.find(f => f.author === me.user.id);
+      current = await api(path('/feedback'),{ text:field.value, expected:own?.version ?? own?.at ?? null });
       interviewView();
       jumpReview('comments');
       toast('학생 결과에 피드백을 반영했습니다.');
+    } catch (error) {
+      if (error.status !== 409 || !field.isConnected) throw error;
+      const latest = await api(path());
+      if (!field.isConnected) return;
+      const panel = $('#feedback-conflict');
+      panel.snapshot = latest;
+      const stored = latest.feedback.find(f => f.author === me.user.id);
+      panel.innerHTML = `<strong>다른 창에서 피드백을 저장했습니다.</strong>
+        <p>학생에게 보이는 내 피드백</p><div class="answer">${esc(stored?.text)}</div>
+        <p>이 창의 입력은 위에 남아 있습니다. 두 내용을 비교해 주세요.</p>
+        <div class="actions">${btn('저장된 피드백 불러오기','feedback-load','soft')}
+          ${btn('내 입력으로 계속 편집','feedback-keep')}</div>`;
+      panel.hidden = false;
+      panel.focus();
     } finally { field.readOnly = false; }
     return;
   }

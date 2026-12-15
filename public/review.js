@@ -121,6 +121,7 @@ function feedbackSection(i, user) {
     ${staff ? `<label for="feedback">${own ? '내 피드백 수정' : '학생에게 남길 피드백'}</label>
       <textarea id="feedback" maxlength="10000" rows="4"
         placeholder="답변에서 인상 깊었던 부분과, 다음 시도에서 바꿔 볼 한 가지를 적어 주세요.">${esc(own?.text)}</textarea>
+      <div id="feedback-conflict" class="notice" role="alert" tabindex="-1" hidden></div>
       <div class="row"><small>저장하면 학생과 이 기록의 열람자가 볼 수 있습니다.</small>
         ${btn('피드백 저장','feedback','primary')}</div>` : ''}
     </section>`;
