@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, randomInt } from 'node:crypto';
 import { POLICY, BANK_POLICY, EXAMPLES } from './policy.mjs';
 import { BANK, BANK_VERSION, AIRLINES, FOLLOWUP_CANDIDATES, selectBank } from './question-bank.mjs';
-import {configurePractice, writable} from './practice.mjs';
+import {configurePractice, writable, pendingVoice} from './practice.mjs';
 
 export class Fault extends Error { constructor(status, message) { super(message); this.status = status; } }
 export function requireThat(ok, status, message) { if (!ok) throw new Fault(status, message); }
@@ -130,6 +130,7 @@ export class Store {
     const i=this.own(actor,id), t=i.turns.find(t=>t.id===b.turnId);
     requireThat(i.status==='active' && t && !t.answer && t.id===i.turns.find(t=>!t.answer)?.id,409,'현재 답변을 수정할 수 없습니다.');
     if(i.settings.practice)requireThat(t.clock,409,'질문 준비를 시작하세요.');writable(t);
+    requireThat(!pendingVoice(t),409,'진행 중인 녹음을 제출하거나 버린 후 수정하세요.');
     requireThat(b.version===t.draftVersion,409,'다른 창에서 저장된 답변이 있습니다. 새로 열어 확인하세요.');
     t.draft=str(b.text); t.draftVersion++; this.save(i); return i;
   }
@@ -137,6 +138,7 @@ export class Store {
     const i=this.own(actor,id), t=i.turns.find(t=>t.id===b.turnId); requireThat(t,400,'질문을 확인하세요.');
     if(t.answer) return i; // Immutable turn ID is the idempotency key.
     if(!internal){if(i.settings.practice)requireThat(t.clock,409,'질문 준비를 시작하세요.');writable(t);}
+    requireThat(!pendingVoice(t),409,'진행 중인 녹음을 제출하거나 버린 후 답변하세요.');
     requireThat(i.status==='active' && t.id===i.turns.find(t=>!t.answer)?.id,409,'현재 질문만 답변할 수 있습니다.');
     requireThat(b.version===t.draftVersion,409,'저장 버전이 다릅니다. 새로 열어 확인하세요.');
     requireThat(typeof b.skipped==='boolean',400,'건너뛰기 상태가 필요합니다.');

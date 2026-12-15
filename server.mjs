@@ -33,6 +33,8 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
   if(filename!==':memory:')await mkdir(path.dirname(filename),{recursive:true});
   const store=new Store(filename);provider ||=createProvider(env,demo);const jobs=new Jobs(store,provider), oauth=new Map(), voiceJobs=new Map();
   const voice=new VoiceSessions(store,provider,env.FFMPEG_PATH);
+  const releaseUnusedAudio = setInterval(() => voice.sweep(), 60_000);
+  releaseUnusedAudio.unref();
   const mediaEnabled=env.MEDIA_ENABLED==='true';
   const objects=mediaEnabled?(dev?new LocalObjects(path.join(ROOT,'data/private-video')):new S3Objects(env)):null;
   const videos=objects?new VideoUploads(store,objects,path.resolve(env.VIDEO_STAGING_PATH||(filename===':memory:'?path.join(ROOT,'data/video-staging'):path.join(path.dirname(filename),'video-staging')))):null;
@@ -135,7 +137,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         if(action==='video-cancel'){await videos.cancel(actor,id,b.uploadId);return send(res,200,{ok:true});}
         if(action==='video-delete')return send(res,200,await videos.remove(actor,id,b.turnId));
         if(action==='prepare')return send(res,200,{interview:prepareTurn(store,actor,id,b.turnId),serverNow:Date.now()});
-        if(action==='voice-begin'){const previous=store.own(actor,id).turns.find(t=>t.id===b.turnId)?.voice?.id;const i=beginVoice(store,actor,id,b);if(previous)voice.buffers.delete(previous);return send(res,200,i);}
+        if(action==='voice-begin')return send(res,200,beginVoice(store,actor,id,b));
         if(action==='voice-discard'){const i=discardVoice(store,actor,id,b);voice.buffers.delete(b.attemptId);if(videos)await videos.discard(actor,id,b.attemptId);return send(res,200,store.get(id));}
         if(action==='voice-finish')return send(res,200,await voice.finish(actor,id,b));
         if(action==='expire')return send(res,200,expireTurn(store,actor,id,b.turnId));
@@ -173,7 +175,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       throw new Fault(404,'경로를 찾을 수 없습니다.');
     } catch(e) {if(!res.headersSent)send(res,e instanceof Fault?e.status:500,{error:e instanceof Fault?e.message:'서버 처리에 실패했습니다. 저장된 기록을 확인한 뒤 다시 시도하세요.'});else res.end();}
   });
-  return {server,store,jobs,origin,close:async()=>{await new Promise(resolve=>server.close(resolve));store.db.close();}};
+  return {server,store,jobs,origin,close:async()=>{clearInterval(releaseUnusedAudio);await new Promise(resolve=>server.close(resolve));voice.buffers.clear();store.db.close();}};
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const app=await createApp({dev:process.argv.includes('--dev'),demo:process.argv.includes('--demo')});

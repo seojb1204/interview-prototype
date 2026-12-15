@@ -1,37 +1,81 @@
-import {createHash,randomUUID} from 'node:crypto';
-import {requireThat} from './domain.mjs';
-import {currentTurn} from './practice.mjs';
-import {normalizeAudio,analyzeNormalized} from './audio-processing.mjs';
+import { createHash, randomUUID } from 'node:crypto';
+import { requireThat } from './domain.mjs';
+import { currentTurn, pendingVoice } from './practice.mjs';
+import { normalizeAudio, analyzeNormalized } from './audio-processing.mjs';
 
-// A recording is streamed while the answer window is open. Client timestamps
-// never authorize late audio. Recognition may finish after the server deadline.
+const MiB = 1024 * 1024;
+const formats = ['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/wav'];
+
+// Only the server clock authorizes uploads. In-memory audio can be retransmitted
+// from the same tab on a network error. It must not outlive an abandoned retry.
 export class VoiceSessions {
-  constructor(store,provider,ffmpeg){this.store=store;this.provider=provider;this.ffmpeg=ffmpeg;this.buffers=new Map();this.jobs=new Map();}
-  check(actor,id,turnId,attempt){const i=this.store.own(actor,id),t=currentTurn(i,turnId);requireThat(t.voice?.id===attempt&&!['discarded','complete'].includes(t.voice.status),409,'녹음 시도가 변경되었습니다.');return {i,t};}
-  receive(actor,id,turnId,attempt,seq,mime,bytes,receivedAt=Date.now()){
-    const {i,t}=this.check(actor,id,turnId,attempt);
-    requireThat(!t.voice.processing,409,'인식이 시작되어 녹음을 추가할 수 없습니다.');
-    requireThat(Number.isInteger(seq)&&seq>=0&&seq<3600,400,'녹음 조각 번호가 잘못되었습니다.');
-    requireThat(['audio/webm','audio/mp4','audio/ogg','audio/wav'].includes(mime.split(';')[0]),400,'지원하지 않는 음성 형식입니다.');
-    let v=this.buffers.get(attempt);const hash=createHash('sha256').update(bytes).digest('hex');
-    if(v?.parts[seq]){requireThat(v.parts[seq].hash===hash,409,'같은 번호의 녹음이 변경되었습니다.');return {accepted:seq};}
-    requireThat(!t.clock||receivedAt<t.clock.deadline+(this.ffmpeg?120000:0),409,'녹음 전송 허용 시간이 지났습니다. 마감 후 녹음은 추가할 수 없습니다.');
-    if(!v){for(const [key,old] of this.buffers)if(old.at<Date.now()-30*60000)this.buffers.delete(key);v={parts:[],size:0,mime,at:Date.now()};this.buffers.set(attempt,v);}
-    requireThat([...this.buffers.values()].reduce((sum,x)=>sum+x.size,0)+bytes.length<=64*1024*1024,503,'동시 녹음 처리 용량을 초과했습니다. 잠시 후 다시 시도하세요.');
-    requireThat(seq===v.parts.length&&mime===v.mime&&bytes.length>0&&bytes.length<=2*1024*1024&&v.size+bytes.length<=20*1024*1024,400,'녹음 순서·크기·형식을 확인하세요.');
-    v.parts.push({bytes,hash});v.size+=bytes.length;t.voice.status='uploaded';t.voice.receivedParts=v.parts.length;this.store.save(i);return {accepted:seq};
+  constructor(store, provider, ffmpeg) {
+    this.store = store;
+    this.provider = provider;
+    this.ffmpeg = ffmpeg;
+    this.buffers = new Map();
+    this.jobs = new Map();
   }
-  async finish(actor,id,b){
-    const i=this.store.own(actor,id),t=i.turns.find(t=>t.id===b.turnId);requireThat(t,404,'질문이 없습니다.');
-    if(t.voice?.id===b.attemptId&&(t.answer||t.voice.status==='review'))return i;
-    const key=id+':'+b.attemptId;if(this.jobs.has(key))return this.jobs.get(key);
-    requireThat(this.jobs.size<2,503,'다른 음성을 처리 중입니다. 잠시 후 같은 녹음으로 다시 시도하세요.');
-    const job=this.execute(actor,id,b);this.jobs.set(key,job);try{return await job;}finally{this.jobs.delete(key);}
+  sweep(time = Date.now()) {
+    for (const [key, value] of this.buffers) {
+      if (value.at < time - 30 * 60_000 && !this.jobs.has(key)) this.buffers.delete(key);
+    }
+  }
+  check(actor, id, turnId, attempt) {
+    const i = this.store.own(actor, id), t = currentTurn(i, turnId);
+    requireThat(attempt && t.voice?.id === attempt && pendingVoice(t), 409, '녹음 시도가 변경되었습니다.');
+    return { i, t };
+  }
+  receive(actor, id, turnId, attempt, seq, mime, bytes, receivedAt = Date.now()) {
+    const { i, t } = this.check(actor, id, turnId, attempt);
+    requireThat(!t.voice.processing, 409, '인식이 시작되어 녹음을 추가할 수 없습니다.');
+    requireThat(Number.isInteger(seq) && seq >= 0 && seq < 3600, 400, '녹음 조각 번호가 잘못되었습니다.');
+    requireThat(typeof mime === 'string' && formats.includes(mime.split(';')[0]), 400, '지원하지 않는 음성 형식입니다.');
+    const v = this.buffers.get(attempt) || { parts: [], size: 0, mime };
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    if (v.parts[seq]) {
+      requireThat(v.parts[seq].hash === hash && v.mime === mime, 409, '같은 번호의 녹음이 변경되었습니다.');
+      return { accepted: seq };
+    }
+    requireThat(!t.clock || receivedAt < t.clock.deadline + (this.ffmpeg ? 120_000 : 0),
+      409, '녹음 전송 허용 시간이 지났습니다. 마감 후 녹음은 추가할 수 없습니다.');
+    requireThat(seq === v.parts.length && mime === v.mime && bytes.length > 0 &&
+      bytes.length <= 2 * MiB && v.size + bytes.length <= 20 * MiB, 400, '녹음 순서·크기·형식을 확인하세요.');
+    requireThat(!v.sealed, 409, '인식 요청을 보낸 녹음은 이어서 쓸 수 없습니다.');
+    const used = [...this.buffers.values()].reduce((sum, x) => sum + x.size, 0);
+    requireThat(used + bytes.length <= 64 * MiB, 503, '동시 녹음 처리 용량을 초과했습니다. 잠시 후 다시 시도하세요.');
+    // No per-250ms rewrite of the entire interview. Only persist the transition.
+    if (t.voice.status !== 'uploaded') {
+      t.voice.status = 'uploaded';
+      this.store.save(i);
+    }
+    v.parts.push({ bytes, hash });
+    v.size += bytes.length;
+    v.at = Date.now();
+    this.buffers.set(attempt, v);
+    return { accepted: seq };
+  }
+  async finish(actor, id, b) {
+    const i = this.store.own(actor, id), t = i.turns.find(t => t.id === b.turnId);
+    requireThat(t, 404, '질문이 없습니다.');
+    requireThat(b.attemptId && t.voice?.id === b.attemptId, 409, '녹음 시도가 변경되었습니다.');
+    if (t.answer || t.voice.status === 'review') return i;
+    const key = b.attemptId;
+    if (this.jobs.has(key)) return this.jobs.get(key);
+    requireThat(this.jobs.size < 2, 503, '다른 음성을 처리 중입니다. 잠시 후 같은 녹음으로 다시 시도하세요.');
+    const job = this.execute(actor, id, b);
+    this.jobs.set(key, job);
+    try { return await job; } finally { this.jobs.delete(key); }
   }
   async execute(actor,id,b){
     let {i,t}=this.check(actor,id,b.turnId,b.attemptId);const v=this.buffers.get(b.attemptId);
     requireThat(v&&v.parts.length===b.parts&&v.size>0,409,'녹음 전송이 완료되지 않았습니다. 같은 녹음으로 다시 시도하세요.');
-    const baseVersion=t.draftVersion;t.voice.processing=true;this.store.save(i);
+    const baseVersion = t.voice.baseVersion;
+    requireThat(t.draftVersion === baseVersion, 409, '다른 창에서 답변이 변경되었습니다. 저장된 답변을 확인하세요.');
+    v.sealed = true;
+    v.at = Date.now();
+    t.voice.processing = true;
+    this.store.save(i);
     try{
       let bytes=Buffer.concat(v.parts.map(p=>p.bytes)),mime=v.mime,normalized;
       if(this.ffmpeg){const max=t.clock?Math.min(610,(t.clock.deadline-t.voice.startedAt)/1000):610;normalized=await normalizeAudio(bytes,max,this.ffmpeg);bytes=normalized.bytes;mime=normalized.mime;}
