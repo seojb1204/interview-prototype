@@ -14,7 +14,9 @@ export async function prepareVideo(file, mime, allowedSeconds, ffmpeg) {
   requireThat(processing < 2, 503, '다른 영상을 준비 중입니다. 잠시 후 다시 시도하세요.');
   const webm = mime === 'video/webm', output = file + '.mux';
   const args = [
-    '-nostdin', '-hide_banner', '-nostats', '-xerror', '-threads', '1',
+    // Some FFmpeg builds omit frame= during stream copy. Make the muxer
+    // reject either empty output track, including a declared but empty stream.
+    '-nostdin', '-hide_banner', '-nostats', '-xerror', '-abort_on', 'empty_output_stream', '-threads', '1',
     '-protocol_whitelist', 'file', '-f', webm ? 'matroska' : 'mov', '-i', file,
     '-t', String(allowedSeconds), '-map', '0:v:0', '-map', '0:a:0', '-map_metadata', '-1',
     '-c', 'copy', '-fs', String(maxBytes + 1), '-progress', 'pipe:1',
@@ -36,9 +38,10 @@ export async function prepareVideo(file, mime, allowedSeconds, ffmpeg) {
       child.once('close', code => {
         clearTimeout(timer);
         if (timeout) return reject(new Fault(503, '영상 처리 시간이 초과되었습니다. 다시 시도하세요.'));
-        const frames = Number(progress.match(/frame=\s*(\d+)/g)?.at(-1)?.split('=')[1]);
+        const frames = progress.match(/frame=\s*(\d+)/g)?.at(-1)?.split('=')[1];
         const seconds = Number(progress.match(/out_time_us=\d+/g)?.at(-1)?.split('=')[1]) / 1e6;
-        if (code !== 0 || !(frames > 0 && seconds > 0)) return reject(new Fault(422, unavailable));
+        if (code !== 0 || !/progress=end\s*$/.test(progress) || (frames !== undefined && !(Number(frames) > 0)) ||
+            !(seconds > 0)) return reject(new Fault(422, unavailable));
         const clock = info.match(/^\s*Duration: (\d+):(\d+):([\d.]+),/m);
         const declared = clock ? +clock[1] * 3600 + +clock[2] * 60 + +clock[3] : null;
         resolve({ seconds, declared });
