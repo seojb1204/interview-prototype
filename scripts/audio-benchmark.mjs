@@ -5,7 +5,8 @@ import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { performance, monitorEventLoopDelay } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync,rmSync,statSync } from 'node:fs';
+import { mkdtempSync,rmSync,statSync,appendFileSync } from 'node:fs';
+import { channel } from 'node:diagnostics_channel';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Store } from '../domain.mjs';
@@ -20,7 +21,9 @@ const saveAudio = process.argv.includes('--retained');
 const loopback = process.argv.includes('--loopback');
 const baseline = process.argv.includes('--form-baseline');
 const multipart = loopback || baseline || process.argv.includes('--multipart');
-const flags = ['--retained','--loopback','--multipart','--form-baseline'].filter(flag => process.argv.includes(flag));
+const flags = ['--retained','--loopback','--multipart','--form-baseline','--trace-decoders','--series'].filter(flag => process.argv.includes(flag));
+const rounds = flags.includes('--series') ? 3 : 1;
+if (rounds > 1 && flags.includes('--trace-decoders')) throw Error('Trace a single pair per worker');
 const params = process.argv.slice(2).filter(arg => !flags.includes(arg));
 if (params.length === 0) {
   const workloads = [[90, 1], [600, 1], [600, 2]];
@@ -79,15 +82,13 @@ if (params.length === 0) {
       assert.equal(blob.size, bytes.length);
       return '합성 테스트입니다.';
     } }, ffmpeg);
-    const jobs = [];
     const delay = monitorEventLoopDelay({resolution: 10});
     delay.enable();
     const initial = process.memoryUsage().rss;
-    const start = performance.now();
     const cpu = process.cpuUsage();
-    for (let i = 0; i < concurrency; i++) {
+    function upload(i, round) {
       const user = store.addUser('s' + i, i + '@example.test', '가상 계정');
-      const record = store.start(user, { mode: 'basic', requestId: 'bench', saveAudio,
+      const record = store.start(user, { mode: 'basic', requestId: 'bench-' + round, saveAudio,
         practice: { prepareSeconds: 0, answerSeconds: duration } });
       const turnId = record.turns[0].id;
       prepareTurn(store, user, record.id, turnId);
@@ -98,22 +99,40 @@ if (params.length === 0) {
         const chunk = Buffer.from(compressed.subarray(at(n), at(n+1)));
         handler.receive(user, record.id, turnId, attemptId, n, 'audio/webm', chunk);
       }
-      jobs.push([user, record.id, { turnId, attemptId, parts }]);
+      return [user, record.id, { turnId, attemptId, parts }];
     }
-    const finishAt = performance.now();
-    const results = await Promise.all(jobs.map(args => handler.finish(...args)));
-    const end = performance.now(), cpuCost = process.cpuUsage(cpu);
-    assert.equal(handler.buffers.size, 0);
-    assert.equal(transcriptions, concurrency);
+    if (flags.includes('--trace-decoders')) {
+      const trace = 'test-results/decoders-' + process.pid + '.txt';
+      appendFileSync(trace,'',{flag:'w'});
+      channel('child_process').subscribe(({process:child}) => {
+        child.once('spawn',() => {
+          if (child.spawnfile === ffmpeg) appendFileSync(trace,child.pid + '\n');
+        });
+      });
+    }
+    const highWaterMiB = [];
+    let uploadMs = 0, finishMs = 0;
+    for (let round = 0; round < rounds; round++) {
+      const start = performance.now();
+      const jobs = Array.from({length:concurrency},(_,i) => upload(i,round));
+      const finishAt = performance.now();
+      uploadMs += finishAt-start;
+      const results = await Promise.all(jobs.map(args => handler.finish(...args)));
+      finishMs += performance.now()-finishAt;
+      assert.equal(handler.buffers.size,0);
+      assert.ok(results.every(i => i.turns[0].speechAnalysis.status === 'estimate'));
+      highWaterMiB.push(mib(process.resourceUsage().maxRSS * 1024));
+    }
+    const cpuCost = process.cpuUsage(cpu);
+    assert.equal(transcriptions,concurrency*rounds);
     const retained = store.db.prepare('SELECT sum(length(bytes)) AS total FROM audio').get().total || 0;
     assert.equal(retained, saveAudio ? wavBytes : 0);
-    assert.ok(results.every(i => i.turns[0].speechAnalysis.status === 'estimate'));
     await new Promise(resolve => setTimeout(resolve, 25));
     delay.disable();
-    console.log(JSON.stringify({ duration, concurrency, inputMiB: mib(compressed.length), outputMiB: mib(wavBytes/concurrency),
+    console.log(JSON.stringify({ duration, concurrency, rounds, highWaterMiB, inputMiB:mib(compressed.length), outputMiB:mib(wavBytes/transcriptions),
       retainedMiB:mib(retained),diskMiB:dir ? mib(statSync(file).size + statSync(file+'-wal').size) : 0,
       initialMiB: mib(initial), peakMiB: mib(process.resourceUsage().maxRSS * 1024),
-      uploadHandlingMs: +(finishAt-start).toFixed(1), finishMs: +(end-finishAt).toFixed(1),
+      uploadHandlingMs: +uploadMs.toFixed(1), finishMs: +finishMs.toFixed(1),
       nodeCpuMs: +((cpuCost.user+cpuCost.system)/1000).toFixed(1), maxEventLoopDelayMs: +(delay.max/1e6).toFixed(1) }));
   } finally {
     if (receiver?.connected) receiver.disconnect();

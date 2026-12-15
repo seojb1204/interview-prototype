@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { measure } from './av-measure.mjs';
+import { measure, streamHashes } from './av-measure.mjs';
 import { localChrome, localPage } from './qa-browser.mjs';
 import { installSignal, samplePreview, samplePlayback } from '../fixtures/av-signal.js';
 
@@ -10,10 +10,12 @@ const ffmpeg = process.env.FFMPEG_PATH;
 if (!ffmpeg) throw Error('Set FFMPEG_PATH for this check');
 const mobile = process.argv.includes('--mobile');
 const lengthOption = process.argv.find(arg => arg.startsWith('--seconds='));
-const seconds = Number(lengthOption?.slice(10) || 12);
+const starts = process.argv.includes('--starts');
+if (starts && lengthOption) throw Error('Use --starts separately from --seconds');
+const seconds = starts ? 7 : Number(lengthOption?.slice(10) || 12);
 const single = Boolean(lengthOption);
 if (!Number.isInteger(seconds) || seconds < 5 || seconds > 600) throw Error('Expected 5..600 seconds');
-const run = 'av-' + (mobile ? 'mobile-' : 'desktop-') + (single ? seconds : 'all');
+const run = 'av-' + (mobile ? 'mobile-' : 'desktop-') + (starts ? 'starts' : single ? seconds : 'all');
 const folder = 'test-results/' + run;
 const round = value => Math.round(value*1000)/1000;
 const MiB = 1024*1024;
@@ -44,6 +46,19 @@ try {
   const page = s.page;
   page.setDefaultTimeout(20000);
   await page.evaluate(installSignal);
+  // In short startup trials only, retain a copy of the synthetic pre-upload
+  // video to tell browser omissions apart from server processing.
+  if (starts) await page.evaluate(() => {
+    const NativeRecorder = window.MediaRecorder;
+    window.MediaRecorder = class extends NativeRecorder {
+      constructor(stream,options) {
+        super(stream,options);
+        if (!stream.getVideoTracks().length) return;
+        const chunks = window.qaVideoParts = [];
+        this.addEventListener('dataavailable',event => chunks.push(event.data));
+      }
+    };
+  });
   await s.login('학생 A');
   await s.click('면접 시작하기');
   await page.locator('#prepare-seconds').fill('0');
@@ -53,7 +68,7 @@ try {
   await s.click('면접 시작하기 →');
   await s.wait('#practice-clock');
   const id = page.url().split('/').at(-1);
-  const modes = single ? ['original'] : ['original','blur','office','warm','blue'];
+  const modes = starts ? Array(5).fill('original') : single ? ['original'] : ['original','blur','office','warm','blue'];
   for (const [n,mode] of modes.entries()) {
     const target = mode === 'original' ? seconds : 6;
     await ask('start');
@@ -67,7 +82,7 @@ try {
     await s.button('녹음 종료').waitFor();
     const at = performance.now();
     const preview = await page.evaluate(samplePreview);
-    await s.screenshot(run + '-' + mode);
+    if (!starts) await s.screenshot(run + '-' + mode);
     if (target < 600) {
       await page.waitForTimeout(Math.max(0,target*1000 - (performance.now()-at)));
       await s.click('녹음 종료');
@@ -87,7 +102,7 @@ try {
     const player = page.locator('.recorded-video').nth(n);
     await player.evaluate(v => v.scrollIntoView({ block:'center' }));
     const playback = await player.evaluate(samplePlayback);
-    const file = folder + '/' + mode + (turn.video.mime === 'video/mp4' ? '.mp4' : '.webm');
+    const file = folder + '/' + (starts ? n + '-' : '') + mode + (turn.video.mime === 'video/mp4' ? '.mp4' : '.webm');
     const response = await page.request.get(origin + '/api/interviews/' + id + '/video/' + turn.id);
     assert.equal(response.status(),200);
     const saved = await response.body();
@@ -102,6 +117,24 @@ try {
       source,nodeProcessStartMiB:round(rss/MiB),nodeProcessPeakMiB:round(peak/MiB),
       peakArrayBuffersMiB:round(buffers/MiB),nodeCpuMs:cpuMs,...media
     };
+    if (starts) {
+      const encoded = await page.evaluate(() => new Promise((resolve,reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(new Blob(window.qaVideoParts));
+      }));
+      const raw = Buffer.from(encoded,'base64');
+      sample.identicalToRecorder = raw.equals(saved);
+      if (!sample.identicalToRecorder) {
+        const rawFile = file.replace('-original','-recorder');
+        await writeFile(rawFile,raw);
+        sample.beforeUpload = measure(rawFile,null,true);
+        assert.deepEqual(streamHashes(file),streamHashes(rawFile),'Pre-upload packets changed');
+        assert.equal(sample.beforeUpload.frames,media.frames);
+      }
+      sample.sameStreamPayloads = true;
+    }
     report.samples.push(sample);
     console.log(JSON.stringify(sample));
     await writeFile('test-results/' + run + '.json',JSON.stringify(report,null,2) + '\n');

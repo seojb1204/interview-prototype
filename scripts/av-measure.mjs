@@ -17,6 +17,18 @@ function decode(file,args) {
   return { bytes:output.stdout,log:output.stderr.toString() };
 }
 
+// A remux can add duration and seek cues without changing the audio/video
+// packet payloads. Compare each stream independently of the container.
+export function streamHashes(file) {
+  const {bytes} = decode(file,['-v','error','-map','0:v:0','-map','0:a:0',
+    '-c','copy','-f','streamhash','-hash','sha256']);
+  const result = bytes.toString().trim().split(/\r?\n/);
+  assert.equal(result.length,2);
+  assert.match(result[0],/^0,v,SHA256=[0-9a-f]{64}$/);
+  assert.match(result[1],/^1,a,SHA256=[0-9a-f]{64}$/);
+  return result;
+}
+
 function rising(samples) {
   return samples.filter((sample,n) => sample.on && n > 0 && !samples[n-1].on).map(sample => sample.at);
 }
