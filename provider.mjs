@@ -49,13 +49,17 @@ export function createProvider(env, demo=false) {
   const configured=env.AI_PROVIDER==='openai' && Boolean(env.OPENAI_API_KEY && env.AI_MODEL);
   const voiceProvider=env.TRANSCRIPTION_PROVIDER||env.AI_PROVIDER;
   const voiceKey=voiceProvider==='groq'?env.GROQ_API_KEY:voiceProvider==='openai'?env.OPENAI_API_KEY:null;
-  const voiceReady=Boolean(voiceKey && env.TRANSCRIPTION_MODEL);
+  // Demo may inherit a developer's real environment. Tests that need STT
+  // explicitly inject a fake implementation with generated data.
+  const voiceReady=!demo && Boolean(voiceKey && env.TRANSCRIPTION_MODEL);
   async function request(path,body,form=false,provider='openai') {
+    requireThat(!demo,503,'개발용 모의 환경에서는 외부 AI에 요청할 수 없습니다.');
     const base=provider==='groq'?'https://api.groq.com/openai/v1/':'https://api.openai.com/v1/';
     const key=provider==='groq'?env.GROQ_API_KEY:env.OPENAI_API_KEY;
     let response;
-    try { response=await fetch(base+path,{method:'POST',headers:{Authorization:`Bearer ${key}`,...(form?{}:{'Content-Type':'application/json'})},body:form?body:JSON.stringify(body),signal:AbortSignal.timeout(60000)}); }
+    try { response=await fetch(base+path,{method:'POST',headers:{Authorization:`Bearer ${key}`,...(form?{}:{'Content-Type':'application/json'})},body:form?body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(60000)}); }
     catch { throw new Fault(503,'AI 연결이 끊겼거나 응답 시간이 초과되었습니다. 기록은 보존됩니다.'); }
+    if (!response.ok) await response.body?.cancel().catch(() => {});
     requireThat(response.ok,503,'AI 제공자가 요청을 처리하지 못했습니다. 연결 설정을 확인하고 재시도하세요.');
     try{return await response.json();}catch{throw new Fault(502,'AI 응답을 해석할 수 없습니다.');}
   }

@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 import { createProvider } from '../provider.mjs';
 import { POLICY } from '../policy.mjs';
 
+test('데모는 환경에 키가 있어도 음성·내용·꼬리질문을 외부로 전송하지 않는다',async t => {
+  t.mock.method(globalThis,'fetch',async () => { throw Error('unexpected network'); });
+  const provider = createProvider({
+    AI_PROVIDER:'openai',OPENAI_API_KEY:'offline-fixture',AI_MODEL:'offline-text',
+    TRANSCRIPTION_PROVIDER:'groq',GROQ_API_KEY:'offline-fixture',TRANSCRIPTION_MODEL:'offline-voice'
+  },true);
+  assert.equal(provider.status.voice,'disconnected');
+  await assert.rejects(provider.transcribe(Buffer.from('local'),'audio/wav'),{status:503});
+  const turn = { id:'fixture',question:'연습',answer:{ text:'연습' } };
+  const interview = { settings:POLICY,turns:[turn] };
+  assert.equal((await provider.evaluate(interview)).mock,true);
+  assert.equal((await provider.followup(interview,turn)).mock,true);
+  assert.equal(globalThis.fetch.mock.callCount(),0);
+});
+
 test('Groq 음성은 별도 키로 전송하고 채점·추가 질문은 OpenAI에 유지',async()=>{
  const original=globalThis.fetch;const requests=[];
  const env={AI_PROVIDER:'openai',AI_MODEL:'unchanged-text-model',OPENAI_API_KEY:'openai-test',TRANSCRIPTION_PROVIDER:'groq',TRANSCRIPTION_MODEL:'whisper-large-v3-turbo',GROQ_API_KEY:'groq-test'};
