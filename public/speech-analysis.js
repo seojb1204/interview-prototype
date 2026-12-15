@@ -23,7 +23,11 @@ export function transcriptMeasures(text = '', duration) {
     start += length;
   }
   return {
-    syllables, syllablesPerMinute: syllables && duration ? Math.round(syllables / duration * 60) : null,
+    // Extremely short samples produce misleading per-minute extrapolations.
+    // Three seconds is a conservative UI threshold, not a speaking norm.
+    syllables, syllablesPerMinute: syllables && duration >= 3 ? Math.round(syllables / duration * 60) : null,
+    speedNote: !syllables ? '한글 인식문이 없어 속도를 표시하지 않습니다.' :
+      duration > 0 && duration < 3 ? '3초 미만 녹음은 분당 속도를 표시하지 않습니다.' : '',
     fillers, repeats: repeats.slice(0, 30), repeatCount: repeats.length
   };
 }

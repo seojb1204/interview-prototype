@@ -80,3 +80,25 @@ test('잘못된 첫 조각은 메모리를 낭비하지 않고 긴 녹음도 매
   voice.sweep(Date.now() + 31 * 60000);
   assert.equal(voice.buffers.size, 0);
 });
+
+test('인식에 실패한 완전한 음성만 페이지를 다시 연 후 재시도할 수 있다', async t => {
+  const { store,actor,id,turnId,start,voice } = fixture(t, { reviewTranscript:true });
+  const attemptId = start().voice.id;
+  const request = { turnId,attemptId,parts:1 };
+  const other = store.addUser('b','b@example.test','다른 학생');
+  assert.throws(() => voice.progress(other,id,request), { status:403 });
+  assert.throws(() => voice.progress(actor,id,{ turnId,attemptId:'absent' }), { status:409 });
+  voice.receive(actor,id,turnId,attemptId,0,'audio/webm',Buffer.from('complete'));
+  assert.equal(voice.progress(actor,id,request).retryable,false);
+  assert.equal(voice.progress(actor,id,request).accepted,1);
+  voice.provider.transcribe = async () => { throw Error('주입한 오류'); };
+  await assert.rejects(voice.finish(actor,id,request));
+  assert.equal(voice.progress(actor,id,request).retryable,true);
+  voice.provider.transcribe = async () => '복구한 인식문';
+  await voice.finish(actor,id,request);
+  assert.deepEqual(voice.progress(actor,id,request),{
+    accepted:0,processing:false,status:'review',retryable:false
+  });
+  assert.throws(() => discardVoice(store,actor,id,{ ...request,version:0 }), { status:409 });
+  assert.equal(store.get(id).turns[0].draft,'복구한 인식문');
+});

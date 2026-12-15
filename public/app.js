@@ -61,7 +61,7 @@ function clearSession() {
   me = current = repeat = null;
   clearTimeout(draftTimer);
   device.stop();
-  practice.reset?.();
+  practice.reset();
   globalThis.speechSynthesis?.cancel();
   recordBlob = null;
   sessionStorage.removeItem('recording');
@@ -111,9 +111,7 @@ async function leave() {
   clearTimeout(draftTimer);
   device.stop();
   globalThis.speechSynthesis?.cancel();
-  clearInterval(practice.timer);
-  practice.unmount?.();
-  await practice.video.close();
+  practice.unmount();
 }
 
 async function navigate(name, el = null, again = null) {
@@ -197,7 +195,7 @@ function bindDraft() {
     const state = $('#save-state');
     state.textContent = '저장 대기 중…';
     clearTimeout(draftTimer);
-    const delay = practice.remaining?.() < 1500 ? 60 : 350;
+    const delay = practice.remaining() < 1500 ? 60 : 350;
     draftTimer = setTimeout(() => saveDraft().catch(error => {
       if (state.isConnected) state.textContent = '저장 실패 · ' + error.message;
     }),delay);
@@ -227,9 +225,9 @@ function activeQuestion(i, turn) {
     <div class="actions">
       ${btn('초안 저장','save') + btn('답변 완료 →','answer','primary')}
     </div>`;
-  if (timed && practice.editor) return header + practice.editor(editor);
+  if (timed) return header + practice.editor(editor);
   return header + editor + `<div class="actions space">
-    ${timed ? practice.controls() : btn('마이크로 답변','record') + btn('녹음 종료','stop','','hidden') +
+    ${btn('마이크로 답변','record') + btn('녹음 종료','stop','','hidden') +
       btn('녹음 전송·음성 인식','transcribe','','hidden')}
     ${btn('건너뛰기','skip')}</div>
     <p class="small space">확정한 답변은 변경할 수 없습니다.</p>`;
@@ -237,7 +235,7 @@ function activeQuestion(i, turn) {
 
 function interviewView() {
   const i = current;
-  clearInterval(practice.timer);
+  practice.unmount();
   clearTimeout(draftTimer);
   globalThis.speechSynthesis?.cancel();
   if (i.status === 'complete') return showReview(i,me.user,status);
@@ -275,11 +273,6 @@ function interviewView() {
   bindMedia();
   bindDraft();
   if (owns() && i.settings.practice && $('#answer-text') && !navigating) {
-    practice.layout?.();
-    for (const name of ['voice-start','answer','skip','save']) {
-      const button = document.querySelector('[data-action="' + name + '"]');
-      if (button) button.disabled = true;
-    }
     practice.mount();
   }
 }
@@ -344,7 +337,7 @@ async function submitText(skip) {
     if (field.isConnected) {
       field.disabled = false;
       if (unsaved()) field.oninput();
-      practice.tick?.();
+      practice.tick();
     }
   }
 }
@@ -509,7 +502,7 @@ document.addEventListener('click',async event => {
   } finally {
     busy = false;
     if (el.isConnected) el.disabled = false;
-    practice.tick?.();
+    practice.tick();
   }
 });
 window.addEventListener('beforeunload',event => {
@@ -520,7 +513,7 @@ window.addEventListener('beforeunload',event => {
 });
 window.addEventListener('pagehide',() => {
   device.stop();
-  practice.shutdown?.();
+  practice.shutdown();
   stopTracks(stream);
   globalThis.speechSynthesis?.cancel();
 });

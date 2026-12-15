@@ -22,7 +22,24 @@ const token=()=>randomBytes(32).toString('base64url');
 const cookie=(req,key)=>req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith(key+'='))?.slice(key.length+1);
 async function body(req,limit=1000000) { const chunks=[];let size=0;for await(const c of req){size+=c.length;requireThat(size<=limit,413,'요청 크기가 너무 큽니다. 녹음을 나누거나 텍스트를 사용하세요.');chunks.push(c);}return Buffer.concat(chunks); }
 async function json(req) {try{const data=JSON.parse((await body(req)).toString()||'{}');requireThat(data && typeof data==='object' && !Array.isArray(data),400,'요청 내용을 확인하세요.');return data;}catch(e){if(e instanceof Fault)throw e;throw new Fault(400,'JSON 입력이 잘못되었습니다.');}}
-function send(res,status,data,headers={}) {res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(JSON.stringify(data,res.student?(_key,value)=>value?.metadata?{...value,metadata:undefined,source:'',example:undefined,questionId:undefined}:value:undefined));}
+function send(res,status,data,headers={}) {
+  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});
+  res.end(JSON.stringify(data,(key,value) => {
+    // Serve video through the authorized interview route. Private object keys
+    // and upload/attempt handles are not playback links for reviewers.
+    if (key === 'video' && value?.key) {
+      const { key:objectKey, attemptId, ...metadata } = value;
+      return { ...metadata, available:true };
+    }
+    if (key === 'voice' && value?.id && res.actor && !res.student) {
+      return { status:value.status };
+    }
+    if (res.student && value?.metadata) {
+      return { ...value,metadata:undefined,source:'',example:undefined,questionId:undefined };
+    }
+    return value;
+  }));
+}
 export async function createApp({env=process.env,dev=false,demo=false,dbPath,provider,googleFetch=fetch}={}) {
   requireThat(!(env.NODE_ENV==='production' && (dev||demo)),500,'운영 환경에서는 개발 로그인을 사용할 수 없습니다.');
   requireThat(!demo || dev,500,'모의 AI는 개발 환경에서만 사용할 수 있습니다.');
@@ -69,7 +86,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       const url=new URL(req.url,origin), p=url.pathname, method=req.method;
       if(p==='/healthz' && method==='GET') {store.db.prepare('SELECT 1').get();return send(res,200,{status:'ok'});}
       if(method==='GET'&&mediaEnabled&&(p==='/models/selfie_segmenter.tflite'||/^\/vendor\/(vision_bundle.mjs|wasm\/vision_wasm_(?:module_)?internal\.(?:js|wasm))$/.test(p))){const file=p.startsWith('/vendor/')?path.join(ROOT,'node_modules/@mediapipe/tasks-vision',p.slice(8)):path.join(ROOT,'public',p);res.writeHead(200,{'Content-Type':p.endsWith('.mjs')||p.endsWith('.js')?'text/javascript':p.endsWith('.wasm')?'application/wasm':'application/octet-stream','Cache-Control':'public,max-age=86400'});return res.end(await readFile(file));}
-      if(method==='GET' && ['/','/app.js','/ui.js','/admin.js','/input-meter.js','/records.js','/review.js','/setup.js','/style.css','/practice-ui.js','/speech-analysis.js','/video-capture.js'].includes(p)) {
+      if(method==='GET' && ['/','/app.js','/ui.js','/admin.js','/input-meter.js','/records.js','/review.js','/setup.js','/style.css','/practice-ui.js','/speech-analysis.js','/video-capture.js','/chunk-queue.js'].includes(p)) {
         const file=p==='/'?'index.html':p.slice(1), type=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html';
         res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'});res.end(await readFile(path.join(ROOT,'public',file)));return;
       }
@@ -98,6 +115,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         res.writeHead(302,{Location:'/',...login(res,user)});return res.end();
       }
       const s=session(req),actor=s.actor;
+      res.actor=actor;
       res.student=actor.role==='student';
       if(method!=='GET') {sameOrigin(req);requireThat(req.headers['x-csrf-token']===s.csrf,403,'요청 확인 토큰이 잘못되었습니다. 페이지를 다시 여세요.');}
       if(p==='/api/me' && method==='GET')return send(res,200,{user:actor,csrf:s.csrf,link:store.link(actor.id),professor:store.user(store.link(actor.id)?.professor||'')?.name});
@@ -108,7 +126,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       if(p==='/api/interviews' && method==='POST'){const b=await json(req);requireThat(!b.practice?.video||mediaEnabled,503,'영상 저장 기능은 아직 운영에 활성화되지 않았습니다.');requireThat(env.BANK_ENABLED!=='false'||b.airline===undefined,503,'항공사 질문은행 점검 중입니다. 기존 질문으로 연습해 주세요.');return send(res,201,store.start(actor,b));}
       const mediaMatch=p.match(/^\/api\/interviews\/([^/]+)\/video\/([^/]+)$/);
       if(mediaMatch&&method==='GET'){requireThat(videos,503,'영상 기능이 비활성화되었습니다.');const i=store.read(actor,mediaMatch[1]),t=i.turns.find(t=>t.id===mediaMatch[2]);requireThat(t?.video?.key,404,'보관된 영상이 없습니다.');if(req.headers.range)byteRange(t.video.bytes,req.headers.range);const r=await objects.get(t.video.key,req.headers.range);res.writeHead(r.status,{'Content-Type':t.video.mime,'Cache-Control':'no-store','Cross-Origin-Resource-Policy':'same-origin',...r.headers});await pipeline(r.body instanceof Readable?r.body:Readable.fromWeb(r.body),res);return;}
-      const match=p.match(/^\/api\/interviews\/([^/]+)(?:\/(draft|answer|followup|evaluate|hide|feedback|transcribe|prepare|voice-begin|voice-chunk|voice-finish|voice-discard|expire|video-begin|video-chunk|video-finish|video-cancel|video-delete))?$/);
+      const match=p.match(/^\/api\/interviews\/([^/]+)(?:\/(draft|answer|followup|evaluate|hide|feedback|transcribe|prepare|voice-begin|voice-chunk|voice-progress|voice-finish|voice-discard|expire|video-begin|video-chunk|video-finish|video-cancel|video-delete))?$/);
       if(match) {
         const [,id,action]=match;
         if(!action && method==='GET')return send(res,200,store.read(actor,id));
@@ -141,9 +159,19 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         const b=await json(req);
         if(action==='video-begin')return send(res,200,await videos.begin(actor,id,b));
         if(action==='video-finish')return send(res,200,await videos.finish(actor,id,b));
-        if(action==='video-cancel'){await videos.cancel(actor,id,b.uploadId);return send(res,200,{ok:true});}
+        if(action==='video-cancel') {
+          if (b.attemptId) {
+            // Explicitly let an owner abandon the video part of an interrupted
+            // attempt. Never affect an earlier video or an answered question.
+            const { t } = voice.check(actor,id,b.turnId,b.attemptId);
+            requireThat(!t.voice.processing,409,'이미 녹음을 처리하고 있습니다.');
+            await videos.discard(actor,id,b.attemptId);
+          } else await videos.cancel(actor,id,b.uploadId);
+          return send(res,200,{ok:true});
+        }
         if(action==='video-delete')return send(res,200,await videos.remove(actor,id,b.turnId));
         if(action==='prepare')return send(res,200,{interview:prepareTurn(store,actor,id,b.turnId),serverNow:Date.now()});
+        if(action==='voice-progress') return send(res,200,voice.progress(actor,id,b));
         if(action==='voice-begin')return send(res,200,beginVoice(store,actor,id,b));
         if(action==='voice-discard'){const i=discardVoice(store,actor,id,b);voice.buffers.delete(b.attemptId);if(videos)await videos.discard(actor,id,b.attemptId);return send(res,200,store.get(id));}
         if(action==='voice-finish')return send(res,200,await voice.finish(actor,id,b));

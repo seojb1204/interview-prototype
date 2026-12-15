@@ -27,6 +27,18 @@ export class VoiceSessions {
     requireThat(attempt && t.voice?.id === attempt && pendingVoice(t), 409, '녹음 시도가 변경되었습니다.');
     return { i, t };
   }
+  progress(actor, id, { turnId, attemptId }) {
+    const t = this.store.own(actor, id).turns.find(t => t.id === turnId);
+    requireThat(attemptId && t?.voice?.id === attemptId, 409, '녹음 시도가 변경되었습니다.');
+    const buffer = this.buffers.get(attemptId);
+    return {
+      status:t.voice.status, processing:Boolean(t.voice.processing),
+      accepted:buffer?.parts.length || 0,
+      // A partially uploaded microphone stream must never be submitted after
+      // reload. Only the server-sealed, previously submitted set is complete.
+      retryable:Boolean(buffer?.sealed && !t.answer && pendingVoice(t) && !t.voice.processing)
+    };
+  }
   receive(actor, id, turnId, attempt, seq, mime, bytes, receivedAt = Date.now()) {
     const { i, t } = this.check(actor, id, turnId, attempt);
     requireThat(!t.voice.processing, 409, '인식이 시작되어 녹음을 추가할 수 없습니다.');

@@ -36,6 +36,9 @@ test('인식문에서 반복된 어절·짧은 구와 독립적인 음·어만 �
   assert.equal(b.repeats.length, 30);
   assert.equal(transcriptMeasures('요청 2 요청 1', 1).repeatCount, 0);
   assert.equal(transcriptMeasures('I will ask.', 3).syllablesPerMinute, null);
+  assert.equal(transcriptMeasures('도움을 요청합니다.', 2.99).syllablesPerMinute,null);
+  assert.equal(transcriptMeasures('도움을 요청합니다.', 3).syllablesPerMinute,160);
+  assert.match(transcriptMeasures('음 음',1.8).speedNote,/3초/);
 });
 
 test('부분 프레임과 44.1 kHz 음원에서도 녹음 범위를 넘지 않고 단일 충격음을 무음과 구분해 과대 해석하지 않는다', () => {

@@ -306,6 +306,65 @@ audio {width:100%;margin:12px 0}
 .play-tools button,.pause-list button {font-size:.88rem}
 .play-tools .media-error:empty {display:none}
 
+/* Timed interview */
+.timer-row {position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 0;background:white;border-block:1px solid var(--line)}
+#practice-clock {font-size:1.28rem;font-weight:750;line-height:1.4;color:var(--green);font-variant-numeric:tabular-nums}
+#practice-clock.urgent {color:var(--red)}
+#practice-status:not(:empty),#camera-status:not(:empty) {font-size:.9rem;border-radius:10px;background:#edf4f2;padding:10px 13px;margin:12px 0}
+.recovering #practice-status:not(:empty) {color:#774815;background:#fff2dc}
+.voice-panel {padding:20px 0}
+.voice-panel:has(.camera-settings) {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:22px}
+.voice-actions {align-self:start;min-width:0}
+#voice-help {display:block;max-width:32rem;margin-top:10px}
+#recording-time {font-variant-numeric:tabular-nums;font-size:.92rem;color:var(--red);font-weight:600}
+#input-level {margin-top:14px}
+#input-level label {margin:0;font-size:.86rem}
+#mic-warning {color:var(--warn)}
+button.stop {background:var(--red);border-color:var(--red);color:white}
+button.stop:hover {background:#871c1f}
+.camera-settings {min-width:0}
+.camera-settings .check {padding:4px 0 10px;font-size:.9rem}
+.camera-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.camera-options label {margin-top:0;font-size:.86rem}
+.camera-options button {grid-column:1/-1}
+.camera-options select {padding-inline:8px}
+#camera-status:empty {display:none}
+#camera-preview {max-height:320px;object-fit:contain}
+.timed:is(.capturing,.recovering) .camera-options,
+.timed:is(.capturing,.recovering) .camera-settings .check,
+.timed:is(.capturing,.recovering) #voice-help,
+.timed:is(.capturing,.recovering) .skip,
+.timed.capturing #text-answer,
+.timed.recovering .voice-panel:not(:has([data-action="voice-redo"]:not([hidden]))) {display:none}
+.timed.recovering .voice-panel {display:block;padding-block:4px}
+.timed.recovering .retry-actions {margin-block:12px}
+.retry-actions:has(button:not([hidden])) {margin:12px 0}
+#text-answer {border-block:1px solid var(--line);padding:6px 0}
+#text-answer[open] {padding-bottom:20px}
+#text-answer .actions {justify-content:flex-end}
+#answer-text {min-height:130px;scroll-margin-top:75px}
+.skip {padding-top:10px}
+@media (max-width:1060px) {
+  .voice-panel:has(.camera-settings) {grid-template-columns:minmax(0,1fr);gap:12px}
+  .voice-panel {padding-block:14px}
+  #camera-preview {max-height:270px}
+  .timed.capturing .voice-actions {position:sticky;top:50px;z-index:1;background:white;padding:8px 0}
+}
+@media (max-width:580px) {
+  #camera-preview {max-height:220px}
+  .question-head .row {gap:2px}
+  .answering {padding-block:14px}
+  .timer-row {gap:8px}
+  #practice-clock {font-size:1.12rem}
+  #phase,.skip small {font-size:.79rem}
+  .skip {gap:2px}
+  .camera-options {gap:8px}
+  .voice-actions .actions {gap:6px}
+  .shell:has(.timed.capturing) .sidebar nav {display:none}
+  .shell:has(.timed.capturing) .main .content {padding-top:12px}
+  .timed.capturing .voice-actions {top:47px}
+}
+
 /* Review */
 .trail {margin-bottom:12px}
 .trail span {font-size:.88rem;color:var(--muted)}

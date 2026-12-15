@@ -14,6 +14,7 @@ function speechReport(a, hasPlayer) {
     html = `<p>측정 불가 · ${esc(a.reason)}</p>`;
   } else {
     const repeats = a.repeats || [];
+    const speedNote = a.duration < 3 ? '3초 미만 녹음은 분당 속도를 표시하지 않습니다.' : a.speedNote;
     const pauses = a.pauses || [];
     const pause = p => {
       const text = `${positions[p.kind] || ''} ${p.start.toFixed(1)}–${p.end.toFixed(1)}초`;
@@ -25,15 +26,15 @@ function speechReport(a, hasPlayer) {
         <span>발화 추정 <strong>${a.activeSeconds.toFixed(1)}초</strong></span>
         <span>낮은 음량 <strong>${a.quietSeconds.toFixed(1)}초</strong></span>
       </div>
-      <p>${a.syllablesPerMinute == null ? '속도 측정 불가' : '분당 약 ' + esc(a.syllablesPerMinute) + '음절'}
+      <p>${speedNote ? esc(speedNote) : a.syllablesPerMinute == null ? '속도 측정 불가' : '분당 약 ' + esc(a.syllablesPerMinute) + '음절'}
         · ‘어’, ‘음’ ${esc(a.fillers)}회 · 연속 반복 ${esc(a.repeatCount ?? repeats.length)}회</p>
       ${repeats.length ? `<p>반복된 표현 예시 · ${[...new Set(repeats)].slice(0,5).map(esc).join(', ')}</p>` : ''}
       ${pauses.length ? `<p>멈춤 후보 ${pauses.length}개${hasPlayer ? ' · 선택하면 직전부터 재생합니다.' : ''}</p>
         <div class="actions pause-list">${pauses.slice(0,5).map(pause).join('')}</div>
         ${pauses.length > 5 ? `<details><summary>나머지 ${pauses.length - 5}개 보기</summary>
           <div class="actions pause-list">${pauses.slice(5).map(pause).join('')}</div></details>` : ''}` : ''}
-      <p>${esc(a.advice)}</p>
-      <small>${esc(a.note)} 반복과 속도는 수정 전 인식문을 기준으로 합니다.</small>`;
+      <p>${hasPlayer ? esc(a.advice) : '다음 연습에서는 문장 사이에 의미를 나누는 쉼을 넣어 보세요.'}</p>
+      <small>${esc(a.note)} 반복과 속도는 수정 전 인식문을 기준으로 하며 실제 발화와 다를 수 있습니다.</small>`;
   }
   return `<section class="speech-analysis"><h5>음성 분석 · 내용 점수와 별도</h5>${html}</section>`;
 }
@@ -144,7 +145,7 @@ function rubricDetails(f, members, rubric) {
     return n < 0 ? '답변' : n === 0 ? '원답변' : '꼬리답변 ' + n;
   };
   const evidence = item => `<blockquote>${esc(item.quote)}<small>${source(item.sourceTurnId)}</small></blockquote>`;
-  return `${f.evidence ? `<p class="quote"><strong>${f.evidenceTurnId ? source(f.evidenceTurnId) : '제출한 답변'}에서 찾은 문장</strong>
+  return `${f.evidence ? `<p class="quote"><strong>${f.evidenceTurnId ? source(f.evidenceTurnId) : '제출한 답변'}에서 찾은 표현</strong>
       <span>${esc(f.evidence)}</span></p>` : ''}
     ${f.strength ? `<h5>잘한 점</h5><p class="preserve">${esc(f.strength)}</p>` : ''}
     ${f.conflicts?.length ? `<div class="notice">서로 다른 판단이 담겼을 수 있어요.

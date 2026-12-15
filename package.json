@@ -17,7 +17,10 @@
     "qa:audio": "node scripts/audio-benchmark.mjs",
     "qa:preview": "node scripts/qa-app.mjs",
     "qa:screens": "node scripts/screen-check.mjs",
-    "qa:roles": "node scripts/roles-browser-check.mjs"
+    "qa:roles": "node scripts/roles-browser-check.mjs",
+    "qa:recovery": "node scripts/recovery-browser-check.mjs",
+    "qa:camera": "node scripts/camera-benchmark.mjs",
+    "qa:av": "node scripts/av-check.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.3.0"
