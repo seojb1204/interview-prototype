@@ -29,14 +29,13 @@ function speechReport(a, hasPlayer) {
       <p>${speedNote ? esc(speedNote) : a.syllablesPerMinute == null ? '속도 측정 불가' : '분당 약 ' + esc(a.syllablesPerMinute) + '음절'}
         · ‘어’, ‘음’ ${esc(a.fillers)}회 · 연속 반복 ${esc(a.repeatCount ?? repeats.length)}회</p>
       ${repeats.length ? `<p>반복된 표현 예시 · ${[...new Set(repeats)].slice(0,5).map(esc).join(', ')}</p>` : ''}
-      ${pauses.length ? `<p>멈춤 후보 ${pauses.length}개${hasPlayer ? ' · 선택하면 직전부터 재생합니다.' : ''}</p>
+      ${pauses.length ? `<p>멈춤 후보 ${pauses.length}개</p>
         <div class="actions pause-list">${pauses.slice(0,5).map(pause).join('')}</div>
         ${pauses.length > 5 ? `<details><summary>나머지 ${pauses.length - 5}개 보기</summary>
           <div class="actions pause-list">${pauses.slice(5).map(pause).join('')}</div></details>` : ''}` : ''}
-      <p>${hasPlayer ? esc(a.advice) : '다음 연습에서는 문장 사이에 의미를 나누는 쉼을 넣어 보세요.'}</p>
-      <small>${esc(a.note)} 반복과 속도는 수정 전 인식문을 기준으로 하며 실제 발화와 다를 수 있습니다.</small>`;
+      ${hasPlayer && pauses.length ? `<p>${esc(a.advice)}</p>` : ''}`;
   }
-  return `<section class="speech-analysis"><h5>음성 분석 · 내용 점수와 별도</h5>${html}</section>`;
+  return `<section class="speech-analysis"><h5>음성 분석 · 인식 원문 기준 추정</h5>${html}</section>`;
 }
 
 export function mediaDetails(i, t, user) {
@@ -129,37 +128,68 @@ function feedbackSection(i, user) {
 
 function displayAnswer(i, t, f, user) {
   const text = t.answer.text;
-  const quote = t.id === f.evidenceTurnId && f.evidence;
+  const quote = f.status === 'answered' && !f.conflicts?.length && t.id === f.evidenceTurnId && f.evidence;
   const index = quote ? text.indexOf(quote) : -1;
   const highlighted = index < 0 ? esc(text) :
     esc(text.slice(0,index)) + '<mark>' + esc(quote) + '</mark>' + esc(text.slice(index + quote.length));
   const transcript = t.answer.originalTranscript;
   return `<div class="answer${!text ? ' unanswered' : ''}">${highlighted || '제출한 답변이 없습니다.'}</div>
-    ${transcript ? `<details><summary>수정 전 음성 인식문${transcript === text ? ' · 제출본과 동일' : ''}</summary>
+    ${transcript && transcript !== text ? `<details><summary>수정 전 음성 인식문</summary>
       <p class="preserve">${esc(transcript)}</p></details>` : ''}
     ${mediaDetails(i,t,user)}`;
 }
 
+export function coachingFor(f, rubric) {
+  if (f.status === 'unanswered') return {issue:'제출된 답변이 없습니다.', action:'질문에 대한 내 결론을 한 문장으로 먼저 말해 보세요.'};
+  if (f.status === 'unrelated') return {issue:'답변에서 질문에 대한 직접적인 답을 찾기 어렵습니다.',
+    action:f.improvement || '첫 문장에 질문의 핵심어와 내 답을 함께 넣어 보세요.'};
+  if (f.conflicts?.length) return {issue:'아래 두 문장에서 판단 기준이 달라집니다. 어떤 조건에서 선택이 달라지는지 불분명합니다.',
+    action:'같은 상황이라면 한 가지 기준을 선택하세요. 상황이 다르다면 각각의 조건을 먼저 밝혀 주세요.'};
+  const checks = f.criteria || [];
+  if (checks.length === 16 && new Set(checks.map(c=>JSON.stringify([c.sourceTurnId,c.quote]))).size === 1) {
+    return {review:true,issue:'모든 항목이 한 인용문에 연결됐습니다. 이 점수는 근거 확인이 필요합니다.',
+      action:'영역별 근거를 펼쳐, 이 문장이 각 항목을 실제로 설명하는지 확인하세요.'};
+  }
+  if (!f.criteria && !f.nextCheck && f.score < 100 && rubric && f.scores && f.improvement) {
+    const weakest = rubric.map((max,n)=>({n,ratio:max>0 ? f.scores[n]/max : 1}))
+      .filter(x=>x.ratio<1).sort((a,b)=>a.ratio-b.ratio)[0];
+    if (weakest) return {issue:dimension[weakest.n]+' 영역의 득점률이 가장 낮습니다.',action:f.improvement};
+  }
+  const gap = f.nextCheck;
+  const anchored = checks.some(c=>c.code.startsWith('E') && c.quote===f.evidence && c.sourceTurnId===f.evidenceTurnId);
+  const strength = anchored ? f.strength : '';
+  if (f.profile === '지원동기' && gap?.code === 'E1') {
+    return {strength, issue:(checks.some(c=>c.code==='E2') ? '준비한 일은 나왔지만 ' : '') +
+      '승무원이라는 직업에 관심을 갖게 된 계기가 드러나지 않습니다.',
+      action:'실제로 관심이 생긴 순간을 한 가지 떠올려 보세요. 그때 본 일이나 직접 한 일이 승무원의 어떤 업무와 연결되는지 지원 이유 앞에 덧붙여 보세요.'};
+  }
+  if (f.profile === '상황' && ['I2','E2'].includes(gap?.code)) {
+    return {strength,issue:'무엇을 먼저 처리할지 정하는 기준이 분명하지 않습니다.',
+      action:'첫 조치 앞에 판단 기준을 넣어 보세요. 예를 들어 “두 요청 중 더 급한 일이 있는지 확인하고, 그 일부터 처리하겠습니다.”'};
+  }
+  return {strength, issue:gap ? '답변에서 ‘'+gap.label+'’에 해당하는 근거를 확인하기 어렵습니다.' : '',
+    action:f.improvement || '핵심 내용을 한 문장으로 정리해 보세요.'};
+}
+
 function rubricDetails(f, members, rubric) {
+  const feedback = coachingFor(f,rubric);
   const source = id => {
     const n = members.findIndex(t => t.id === id);
     return n < 0 ? '답변' : n === 0 ? '원답변' : '꼬리답변 ' + n;
   };
   const evidence = item => `<blockquote>${esc(item.quote)}<small>${source(item.sourceTurnId)}</small></blockquote>`;
-  return `${f.evidence ? `<p class="quote"><strong>${f.evidenceTurnId ? source(f.evidenceTurnId) : '제출한 답변'}에서 찾은 표현</strong>
-      <span>${esc(f.evidence)}</span></p>` : ''}
-    ${f.strength ? `<h5>잘한 점</h5><p class="preserve">${esc(f.strength)}</p>` : ''}
-    ${f.conflicts?.length ? `<div class="notice">서로 다른 판단이 담겼을 수 있어요.
-      ${f.conflicts.map(evidence).join('')}</div>` : ''}
+  return `${feedback.issue ? `<h5>${feedback.review ? '평가 근거 확인' : '보완할 점'}</h5><p>${esc(feedback.issue)}</p>` : ''}
+    ${f.conflicts?.length ? `<div class="notice">${f.conflicts.map(evidence).join('')}</div>` : ''}
     <div class="coaching">
-      <h5>다음 연습${f.nextCheck ? ' · ' + esc(f.nextCheck.label) : ''}</h5>
-      <p class="preserve">${esc(f.improvement || '질문에 직접 답하는 한 문장부터 시작하세요.')}</p>
-      ${f.example ? `<details><summary>${f.criteria ? '문장 틀 보기 · 자신의 말로 채워 보세요' : '참고 예시 보기'}</summary>
+      <h5>${feedback.review ? '확인 방법' : feedback.issue ? '이렇게 고쳐 보세요' : '다음 연습'}</h5>
+      <p class="preserve">${esc(feedback.action)}</p>
+      ${f.example ? `<details><summary>${f.criteria ? '문장 틀 보기' : '참고 예시 보기'}</summary>
       <p class="preserve">${esc(f.example)}</p></details>` : ''}
     </div>
+    ${feedback.strength ? `<h5>잘한 점</h5><p class="preserve">${esc(feedback.strength)}</p>` : ''}
     <details class="rubric">
       <summary>영역별 점수${f.criteria ? '와 근거' : ''} 보기</summary>
-      ${f.criteria && f.status === 'answered' ? '<p class="small">영역마다 확인된 항목 1개당 배점의 ¼을 반영합니다. 같은 문장이 여러 항목을 뒷받침할 수 있습니다.</p>' : ''}
+
       ${dimension.map((name,n) => {
         const items = f.criteria?.filter(c => c.code.startsWith(category[n])) || [];
         const excerpts = new Map();
@@ -189,12 +219,14 @@ export function showReview(i, user, status) {
     .sort((a,b) => a.f.score - b.f.score)[0] || rows[0];
   const retry = (row, label) => repeat ? btn(label,'repeat','soft',dataId(row.t.id)) : '';
   const answered = rows.filter(row => row.f.status !== 'unanswered').length;
+  const flagged = rows.filter(row=>coachingFor(row.f).review).map(row=>row.n+1);
   const newRubric = rows.every(row => row.f.criteria);
   const heading = newRubric ? '다음 연습 제안' : rows.length + '문항 중 ' + answered + '개 답변';
   shell(`<div class="row trail">${btn('← 기록 목록으로','records','quiet')}
     <span>${date(i.createdAt)} · ${esc(airline(status, i.settings.airline))} · ${modeName(i.mode)}</span></div>
     <h1>${staff ? esc(i.studentName) + ' · 면접 결과' : '오늘의 연습을 돌아보세요.'}</h1>
     ${r.mock ? '<div class="notice">모의 결과 · 실제 AI 평가가 아닙니다. 이 점수로 답변의 수준을 판단하지 마세요.</div>' : ''}
+    ${flagged.length ? `<div class="notice">${flagged.join(', ')}번 문항은 한 인용문으로 모든 항목에 점수가 부여됐습니다. 영역별 근거를 확인하세요.</div>` : ''}
     <section class="card overview">
       <div><h2>내용 점수</h2><div class="score">${esc(r.score)}<small> / 100</small></div>
         <small>${grouped ? '꼬리답변을 합친 원질문별 평균' : '추가 질문을 포함한 문항별 평균'} · 미답변 0점</small></div>
@@ -208,8 +240,8 @@ export function showReview(i, user, status) {
       <p>${esc(i.settings.disclaimer)} 음성과 영상은 내용 점수에 포함되지 않습니다.</p>
       <p>${grouped ? '건너뛰거나 질문과 무관한 답변도 0점으로 평균에 포함합니다.' :
         '원질문과 추가 질문을 각각 평가합니다.'} 문항별 점수의 평균을 반올림합니다.</p>
-      ${newRubric ? '<p>확인된 문장과 평가 항목을 함께 살펴보세요. 짧은 답변도 구체적이면 점수를 받을 수 있습니다. 해석이 다르면 교수자와 상의하세요.</p>' : ''}
-      <small>평가 기준 ${esc(r.rubricVersion || i.settings.rubricVersion)}</small>
+      ${i.turns.some(t=>t.speechAnalysis) ? '<p>속도와 반복은 수정 전 인식문 기준입니다. 멈춤은 0.6초 이상 낮은 음량이 이어진 구간으로 추정합니다.</p>' : ''}
+      ${newRubric ? '<p>영역별로 확인된 항목 하나당 배점의 ¼을 반영합니다.</p>' : ''}
     </details>
     <section class="question-index"><h2>질문별 피드백</h2>
       <div class="actions">${rows.map(({ f,n }) => btn(`${n+1}번 <strong>${f.status === 'answered' ? esc(f.score) + '점' : itemLabel(f)}</strong>`,

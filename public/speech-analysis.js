@@ -86,7 +86,7 @@ export function analyzePCM(samples, sampleRate, text = '') {
     version: 2, status: 'estimate', duration, activeSeconds: activeSamples / sampleRate,
     quietSeconds: (samples.length - activeSamples) / sampleRate, pauses,
     ...transcriptMeasures(text, duration), pronunciation: 'unvalidated',
-    note: '소리가 작은 0.6초 이상의 구간을 표시합니다. 소음도 발화로 잡힐 수 있습니다. 속도는 전체 녹음 시간과 인식된 한글 음절 기준입니다.',
+
     advice: pauses.some(p => p.kind === 'internal')
       ? '답변 중간의 조용한 구간을 들어 보고, 의미를 나누기 위한 쉼인지 확인해 보세요.'
       : '한 문장 안에서 중요한 단어가 또렷하게 들리는지 원속도로 확인해 보세요.'
