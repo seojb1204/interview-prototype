@@ -1,0 +1,606 @@
+{
+  "basis": "Public comparison and local checks only. No authenticated production access, student files or paid API.",
+  "testedCode": "6e0e26a7c3b1c934eaa604e9e660123995c6657a",
+  "gitHub": {
+    "repo": "seojb1204/interview-prototype",
+    "visibility": "public",
+    "atSameCommit": [
+      "main",
+      "feature/practice-media-20261212"
+    ],
+    "commit": "20fef662d31136d78aefbc3d67a54aa691cc35bc"
+  },
+  "production": {
+    "origin": "https://mock-interview.43-200-27-67.sslip.io",
+    "started": "2026-12-15T08:45:42.627Z",
+    "finished": "2026-12-15T08:45:42.723Z",
+    "sha": "20fef662d31136d78aefbc3d67a54aa691cc35bc",
+    "deployedCodeProven": false,
+    "scope": "Public entry files and selected status flags only. No provider calls or private routes.",
+    "visionBundleFromLock": "1.3.0",
+    "checks": {
+      "healthy": true,
+      "noStore": true,
+      "production": true,
+      "media": true,
+      "scope": true,
+      "bank": true,
+      "policy": true,
+      "googleConfigured": true,
+      "aiConfigured": true,
+      "voiceConfigured": true,
+      "selfMedia": true
+    },
+    "apiStatus": {
+      "extra": [
+        "dongseol"
+      ],
+      "missing": [],
+      "matches": false,
+      "dongseol": true
+    },
+    "fingerprints": {
+      "/": {
+        "sha256": "e14bbdf0e9411921ed66808bf3180733e6542f01bf7a59a9f3428cef53a656a3",
+        "gitSha256": "e14bbdf0e9411921ed66808bf3180733e6542f01bf7a59a9f3428cef53a656a3",
+        "bytes": 381,
+        "exact": true,
+        "selfMedia": true
+      },
+      "/app.js": {
+        "sha256": "a308ab05d7cdbdc401d47393e6525d0d988352bcbb00736bb1ac423543392563",
+        "gitSha256": "c1ef2b7deae55be008098b268414c8de23f472b01a4933611f9f2633a5708ecb",
+        "bytes": 48532,
+        "exact": false,
+        "lineEndingsOnly": false
+      },
+      "/style.css": {
+        "sha256": "7bce7cab0838d4da47a72f39d9800887846f072fc5881fc822e05280a48ad375",
+        "gitSha256": "f0121dc16b948e9571fce06587dcd73a5e0ddf8360439f638eb2b2631effe0eb",
+        "bytes": 7844,
+        "exact": false,
+        "lineEndingsOnly": false
+      },
+      "/practice-ui.js": {
+        "sha256": "2316a9220144a1325032bf81d607cf8f60438260094274e74472c3cb140a755b",
+        "gitSha256": "d955a464b11f9ee01be6fcc485d8b05f8cb746a040ea721f39be19cf58c6193f",
+        "bytes": 12400,
+        "exact": false,
+        "lineEndingsOnly": false
+      },
+      "/speech-analysis.js": {
+        "sha256": "9f5066b3ab79f50b5ddf15236afdb4bc28d7fce96365a24befd8865a4d037875",
+        "gitSha256": "9f5066b3ab79f50b5ddf15236afdb4bc28d7fce96365a24befd8865a4d037875",
+        "bytes": 2973,
+        "exact": true
+      },
+      "/video-capture.js": {
+        "sha256": "c642eb0a07c872d755f56052dd40f185acb5c3096139b5fdfc9072fb1618ed60",
+        "gitSha256": "2d27c22346feab5c0f68fbdf0cabe67b8394f129efcdda07efbaf054f96a0d90",
+        "bytes": 6897,
+        "exact": false,
+        "lineEndingsOnly": false
+      },
+      "/models/selfie_segmenter.tflite": {
+        "sha256": "191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b",
+        "gitSha256": "191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b",
+        "bytes": 249537,
+        "exact": true
+      },
+      "/vendor/vision_bundle.mjs": {
+        "sha256": "3fafd86d571630b39ca04db9b4c86e78b08cee5aade8896f67e6adc806c058f6",
+        "gitSha256": "3fafd86d571630b39ca04db9b4c86e78b08cee5aade8896f67e6adc806c058f6",
+        "bytes": 155808,
+        "exact": true
+      }
+    },
+    "exactPublicMatch": false,
+    "initialCheckUtc": "2026-12-15T08:30:36.790Z",
+    "samePublicFingerprintsAtBothTimes": true,
+    "changes": {
+      "/app.js": {
+        "added": 276,
+        "removed": 23
+      },
+      "/style.css": {
+        "added": 25,
+        "removed": 0
+      },
+      "/practice-ui.js": {
+        "added": 22,
+        "removed": 4
+      },
+      "/video-capture.js": {
+        "added": 2,
+        "removed": 2
+      }
+    },
+    "limit": "No runtime release, server-side file, account, object storage or deployment identity is inferred from these public resources."
+  },
+  "offline": {
+    "node": "v24.22.1",
+    "media": false,
+    "stages": [
+      {
+        "name": "syntax",
+        "passed": true,
+        "ms": 2477
+      },
+      {
+        "name": "unit",
+        "passed": true,
+        "ms": 1159,
+        "tests": 126
+      },
+      {
+        "name": "evaluation",
+        "passed": true,
+        "ms": 62
+      },
+      {
+        "name": "speech",
+        "passed": true,
+        "ms": 230
+      },
+      {
+        "name": "login",
+        "passed": true,
+        "ms": 1371
+      },
+      {
+        "name": "bank",
+        "passed": true,
+        "ms": 1502
+      },
+      {
+        "name": "practice",
+        "passed": true,
+        "ms": 19591
+      },
+      {
+        "name": "roles",
+        "passed": true,
+        "ms": 6622
+      },
+      {
+        "name": "recovery",
+        "passed": true,
+        "ms": 42520
+      },
+      {
+        "name": "resume",
+        "passed": true,
+        "ms": 25862
+      },
+      {
+        "name": "screens",
+        "passed": true,
+        "ms": 2486
+      }
+    ],
+    "roles": [
+      "feedback",
+      "concurrent feedback",
+      "lost feedback response",
+      "filters",
+      "repeat",
+      "hide",
+      "roles",
+      "questions",
+      "revoke",
+      "logout"
+    ],
+    "screen": {
+      "folder": "test-results/after",
+      "count": 40,
+      "overflow": []
+    },
+    "upgrade": {
+      "base": "20fef662d31136d78aefbc3d67a54aa691cc35bc",
+      "synthetic": true,
+      "oldToNew": true,
+      "versions": [
+        "type-aware-grouped-zero-v1",
+        "type-aware-grouped-zero-v2"
+      ],
+      "rows": 5,
+      "integrityChecks": 4,
+      "rollbackRead": true,
+      "reupgrade": true,
+      "roleAndConsent": true,
+      "limitation": "Read-only old code path on v2 rows. No old evaluator on v2, live users or real objects."
+    },
+    "evaluation": {
+      "mode": "synthetic-annotation-replay",
+      "answers": 35,
+      "runs": 5,
+      "failures": 0
+    },
+    "speech": {
+      "signals": 16,
+      "tts": 12
+    }
+  },
+  "recording": {
+    "browser": "159.0.8154.59",
+    "limit": "Synthetic, 7 seconds each, mobile viewport on desktop Chrome. Compare packet payloads after remux. Not a rerun of the 10-minute test.",
+    "desktop": [
+      {
+        "trial": 1,
+        "preview": [
+          1920,
+          1080
+        ],
+        "frames": 165,
+        "sourceGapMs": 51,
+        "rawGapMs": 251,
+        "storedGapMs": 251,
+        "signals": 7,
+        "maxAbsMs": 23,
+        "droppedDuringPlaybackSample": 0,
+        "payloadsMatch": true,
+        "streamSHA256": [
+          "d105063f9e1150a97afbc929487078defa008bcc779a4b65f8402ff72a7c1da7",
+          "e26bcddfc48b5fc043dba81c2bc53aacd64b354e525dd9a55e4735b694465167"
+        ]
+      },
+      {
+        "trial": 2,
+        "preview": [
+          1920,
+          1080
+        ],
+        "frames": 170,
+        "sourceGapMs": 61,
+        "rawGapMs": 53,
+        "storedGapMs": 53,
+        "signals": 7,
+        "maxAbsMs": 23,
+        "droppedDuringPlaybackSample": 0,
+        "payloadsMatch": true,
+        "streamSHA256": [
+          "9de7f0af38fbe36723b0ee0d40975d377ba486a09ee1ea65d7313899190f6ddc",
+          "e26bcddfc48b5fc043dba81c2bc53aacd64b354e525dd9a55e4735b694465167"
+        ]
+      },
+      {
+        "trial": 3,
+        "preview": [
+          1920,
+          1080
+        ],
+        "frames": 170,
+        "sourceGapMs": 51,
+        "rawGapMs": 54,
+        "storedGapMs": 54,
+        "signals": 7,
+        "maxAbsMs": 23,
+        "droppedDuringPlaybackSample": 0,
+        "payloadsMatch": true,
+        "streamSHA256": [
+          "60f7ec87e235972269870f383d17ae1dc75521f6d9022bf124dfcd57956bf53a",
+          "e26bcddfc48b5fc043dba81c2bc53aacd64b354e525dd9a55e4735b694465167"
+        ]
+      },
+      {
+        "trial": 4,
+        "preview": [
+          1920,
+          1080
+        ],
+        "frames": 170,
+        "sourceGapMs": 51,
+        "rawGapMs": 51,
+        "storedGapMs": 51,
+        "signals": 7,
+        "maxAbsMs": 25,
+        "droppedDuringPlaybackSample": 0,
+        "payloadsMatch": true,
+        "streamSHA256": [
+          "a12ba02be9ef62777ac878e1f6c83ec4e9bec8ce97aa4177154256b4970e9787",
+          "e26bcddfc48b5fc043dba81c2bc53aacd64b354e525dd9a55e4735b694465167"
+        ]
+      },
+      {
+        "trial": 5,
+        "preview": [
+          1920,
+          1080
+        ],
+        "frames": 170,
+        "sourceGapMs": 51,
+        "rawGapMs": 53,
+        "storedGapMs": 53,
+        "signals": 7,
+        "maxAbsMs": 24,
+        "droppedDuringPlaybackSample": 1,
+        "payloadsMatch": true,
+        "streamSHA256": [
+          "7e8d7c0d6ab91d57b778f4fa8001b057a91828182f9e550ba3fd7d4f211917ba",
+          "e26bcddfc48b5fc043dba81c2bc53aacd64b354e525dd9a55e4735b694465167"
+        ]
+      }
+    ],
+    "mobile": [
+      {
+        "trial": 1,
+        "preview": [
+          960,
+          540
+        ],
+        "frames": 138,
+        "sourceGapMs": 59,
+        "rawGapMs": 250,
+        "storedGapMs": 250,
+        "signals": 7,
+        "maxAbsMs": 57,
+        "droppedDuringPlaybackSample": 1,
+        "payloadsMatch": true,
+        "streamSHA256": [
+          "929921d18874763098d36cecd1c91cd8cae1474d01c574e645ecf30686fe8c85",
+          "e26bcddfc48b5fc043dba81c2bc53aacd64b354e525dd9a55e4735b694465167"
+        ]
+      },
+      {
+        "trial": 2,
+        "preview": [
+          960,
+          540
+        ],
+        "frames": 142,
+        "sourceGapMs": 59,
+        "rawGapMs": 62,
+        "storedGapMs": 62,
+        "signals": 7,
+        "maxAbsMs": 43,
+        "droppedDuringPlaybackSample": 0,
+        "payloadsMatch": true,
+        "streamSHA256": [
+          "48ea0b1aeaea491d8de6bf4606b9820915faae313d11a2a5d939ec81c29bed37",
+          "e26bcddfc48b5fc043dba81c2bc53aacd64b354e525dd9a55e4735b694465167"
+        ]
+      },
+      {
+        "trial": 3,
+        "preview": [
+          960,
+          540
+        ],
+        "frames": 142,
+        "sourceGapMs": 59,
+        "rawGapMs": 63,
+        "storedGapMs": 63,
+        "signals": 7,
+        "maxAbsMs": 45,
+        "droppedDuringPlaybackSample": 0,
+        "payloadsMatch": true,
+        "streamSHA256": [
+          "1acf2ec54869bfa8b6ba4fdb1193a24cfb4a4bfb97300e33690fa44bc2cd3b63",
+          "e26bcddfc48b5fc043dba81c2bc53aacd64b354e525dd9a55e4735b694465167"
+        ]
+      },
+      {
+        "trial": 4,
+        "preview": [
+          960,
+          540
+        ],
+        "frames": 142,
+        "sourceGapMs": 59,
+        "rawGapMs": 62,
+        "storedGapMs": 62,
+        "signals": 7,
+        "maxAbsMs": 44,
+        "droppedDuringPlaybackSample": 0,
+        "payloadsMatch": true,
+        "streamSHA256": [
+          "48ea0b1aeaea491d8de6bf4606b9820915faae313d11a2a5d939ec81c29bed37",
+          "e26bcddfc48b5fc043dba81c2bc53aacd64b354e525dd9a55e4735b694465167"
+        ]
+      },
+      {
+        "trial": 5,
+        "preview": [
+          960,
+          540
+        ],
+        "frames": 142,
+        "sourceGapMs": 61,
+        "rawGapMs": 59,
+        "storedGapMs": 59,
+        "signals": 7,
+        "maxAbsMs": 42,
+        "droppedDuringPlaybackSample": 0,
+        "payloadsMatch": true,
+        "streamSHA256": [
+          "48ea0b1aeaea491d8de6bf4606b9820915faae313d11a2a5d939ec81c29bed37",
+          "76cb5eec9c7d52b8439ea36a16aec87ade7c6443981886718cfc74c8d49db9b9"
+        ]
+      }
+    ]
+  },
+  "audio": {
+    "limit": "Windows. Working set samples include the decoder children, not the loopback receiver. Series high water marks are Node only. No production load.",
+    "workingSet": [
+      {
+        "seconds": 90,
+        "concurrency": 1,
+        "trial": 1,
+        "nodeMaxMiB": 80.95,
+        "observedCombinedMiB": 87.05,
+        "observedNodeAtCombinedPeakMiB": 65.3,
+        "maxDecoders": 1,
+        "samples": 37,
+        "decoderSamples": 4,
+        "meanSampleIntervalMs": 14.7,
+        "finishMs": 111.4
+      },
+      {
+        "seconds": 600,
+        "concurrency": 1,
+        "trial": 1,
+        "nodeMaxMiB": 132.47,
+        "observedCombinedMiB": 132.47,
+        "observedNodeAtCombinedPeakMiB": 132.47,
+        "maxDecoders": 1,
+        "samples": 132,
+        "decoderSamples": 22,
+        "meanSampleIntervalMs": 13.08,
+        "finishMs": 447.9
+      },
+      {
+        "seconds": 600,
+        "concurrency": 2,
+        "trial": 1,
+        "nodeMaxMiB": 184.45,
+        "observedCombinedMiB": 184.45,
+        "observedNodeAtCombinedPeakMiB": 184.45,
+        "maxDecoders": 2,
+        "samples": 143,
+        "decoderSamples": 22,
+        "meanSampleIntervalMs": 13.22,
+        "finishMs": 558.4
+      },
+      {
+        "seconds": 90,
+        "concurrency": 1,
+        "trial": 2,
+        "nodeMaxMiB": 81.05,
+        "observedCombinedMiB": 85.55,
+        "observedNodeAtCombinedPeakMiB": 63.95,
+        "maxDecoders": 1,
+        "samples": 37,
+        "decoderSamples": 4,
+        "meanSampleIntervalMs": 13.97,
+        "finishMs": 111.6
+      },
+      {
+        "seconds": 600,
+        "concurrency": 1,
+        "trial": 2,
+        "nodeMaxMiB": 131.69,
+        "observedCombinedMiB": 131.66,
+        "observedNodeAtCombinedPeakMiB": 131.66,
+        "maxDecoders": 1,
+        "samples": 134,
+        "decoderSamples": 23,
+        "meanSampleIntervalMs": 12.83,
+        "finishMs": 431.4
+      },
+      {
+        "seconds": 600,
+        "concurrency": 2,
+        "trial": 2,
+        "nodeMaxMiB": 183.01,
+        "observedCombinedMiB": 183.01,
+        "observedNodeAtCombinedPeakMiB": 183.01,
+        "maxDecoders": 2,
+        "samples": 142,
+        "decoderSamples": 23,
+        "meanSampleIntervalMs": 13.25,
+        "finishMs": 531.3
+      },
+      {
+        "seconds": 90,
+        "concurrency": 1,
+        "trial": 3,
+        "nodeMaxMiB": 81.06,
+        "observedCombinedMiB": 85.34,
+        "observedNodeAtCombinedPeakMiB": 63.59,
+        "maxDecoders": 1,
+        "samples": 43,
+        "decoderSamples": 4,
+        "meanSampleIntervalMs": 13.63,
+        "finishMs": 112
+      },
+      {
+        "seconds": 600,
+        "concurrency": 1,
+        "trial": 3,
+        "nodeMaxMiB": 132.17,
+        "observedCombinedMiB": 132.14,
+        "observedNodeAtCombinedPeakMiB": 132.14,
+        "maxDecoders": 1,
+        "samples": 129,
+        "decoderSamples": 22,
+        "meanSampleIntervalMs": 13.23,
+        "finishMs": 421.3
+      },
+      {
+        "seconds": 600,
+        "concurrency": 2,
+        "trial": 3,
+        "nodeMaxMiB": 188.41,
+        "observedCombinedMiB": 188.41,
+        "observedNodeAtCombinedPeakMiB": 188.41,
+        "maxDecoders": 2,
+        "samples": 139,
+        "decoderSamples": 21,
+        "meanSampleIntervalMs": 13.52,
+        "finishMs": 560.1
+      }
+    ],
+    "series": [
+      {
+        "duration": 600,
+        "concurrency": 2,
+        "rounds": 3,
+        "highWaterMiB": [
+          187.53,
+          216.25,
+          216.25
+        ],
+        "inputMiB": 3.72,
+        "outputMiB": 18.31,
+        "retainedMiB": 109.86,
+        "diskMiB": 128.97,
+        "initialMiB": 59.83,
+        "peakMiB": 216.25,
+        "uploadHandlingMs": 282.5,
+        "finishMs": 1588.8,
+        "nodeCpuMs": 1687,
+        "maxEventLoopDelayMs": 176.9
+      },
+      {
+        "duration": 600,
+        "concurrency": 2,
+        "rounds": 3,
+        "highWaterMiB": [
+          184.75,
+          214.05,
+          235.38
+        ],
+        "inputMiB": 3.72,
+        "outputMiB": 18.31,
+        "retainedMiB": 109.86,
+        "diskMiB": 128.97,
+        "initialMiB": 61.71,
+        "peakMiB": 235.38,
+        "uploadHandlingMs": 282.8,
+        "finishMs": 1659.5,
+        "nodeCpuMs": 1704,
+        "maxEventLoopDelayMs": 182.8
+      },
+      {
+        "duration": 600,
+        "concurrency": 2,
+        "rounds": 3,
+        "highWaterMiB": [
+          185.08,
+          199.88,
+          199.88
+        ],
+        "inputMiB": 3.72,
+        "outputMiB": 18.31,
+        "retainedMiB": 109.86,
+        "diskMiB": 128.97,
+        "initialMiB": 61.65,
+        "peakMiB": 199.88,
+        "uploadHandlingMs": 280.5,
+        "finishMs": 1481.3,
+        "nodeCpuMs": 1453,
+        "maxEventLoopDelayMs": 163.3
+      }
+    ]
+  }
+}
