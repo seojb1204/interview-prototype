@@ -16,5 +16,6 @@ export const EXAMPLES = [
   ['성장', '실수했던 경험과 이후 달라진 행동을 이야기해 주세요.']
 ];
 // Stored per interview. Old records retain POLICY and their original grading.
+export const EVIDENCE_VERSION = 'type-aware-grouped-zero-v2';
 export const BANK_POLICY=Object.freeze({...POLICY,version:'airline-bank-v1',followupsPerQuestion:3,
-  rubricVersion:'type-aware-grouped-zero-v1',evaluationUnit:'root-group',unansweredScore:0});
+  rubricVersion:EVIDENCE_VERSION,evaluationUnit:'root-group',unansweredScore:0});
