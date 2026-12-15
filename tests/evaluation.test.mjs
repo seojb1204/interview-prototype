@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { guideFor } from '../question-guides.mjs';
 import { BANK } from '../question-bank.mjs';
 import { POLICY } from '../policy.mjs';
 import { Store } from '../domain.mjs';
@@ -22,12 +23,16 @@ test('6개 항공사 63문항의 유형별 기준과 변형 문항의 실제 질
   assert.equal(BANK.length, 63);
   const profile = q => profileFor({ ...q, questionId: q.id });
   for (const q of BANK) {
+    const guide = guideFor({questionId:q.id});
+    assert.ok(guide.intent.length >= 10 && /\[.+?\]/.test(guide.example));
     assert.equal(Object.keys(labelsFor(profile(q))).length, 16);
     for (const code of CODES) assert.ok(coachingPrompt(profile(q), code));
   }
   assert.equal(profile(BANK.find(q => q.id === 'bank-v1-KE-4-1')), '상황');
   assert.equal(profile(BANK.find(q => q.id === 'bank-v1-KE-3-0')), '소개');
   assert.equal(profile(BANK.find(q => q.id === 'bank-v1-7C-1-1')), '의견');
+  assert.equal(new Set(BANK.map(q => guideFor({questionId:q.id}).example)).size,63);
+  assert.equal(new Set(BANK.map(profile)).size,7);
   assert.equal(new Set(cases.map(c => c.bank.split('-')[0])).size, 6);
 });
 
@@ -48,7 +53,7 @@ test('다음 연습은 이미 인정된 기준과 중복되지 않고 질문 유
 
 test('수기 표시한 근거의 5회 재생과 답변 쌍 검증, 응답 순서에 독립적인 점수', () => {
   const report = evaluateCorpus();
-  assert.equal(cases.length, 30);
+  assert.equal(cases.length, 35);
   assert.equal(report.pairChecks, comparisons.length * 5);
   assert.deepEqual(report.failures, []);
   assert.ok(report.results.every(r => !r.range && r.focusVariants === 1 && r.checkSetVariants === 1));
@@ -57,6 +62,50 @@ test('수기 표시한 근거의 5회 재생과 답변 쌍 검증, 응답 순서
   const bad = evaluateCorpus(runs);
   assert.ok(bad.failures.some(f => f.reason === 'repeat range'));
   assert.ok(bad.failures.some(f => f.pair?.includes('specific')));
+});
+
+test('같은 원문 속 실제 문장을 엉뚱한 항목에 붙인 경우 점수가 동일해도 별도 표시한다',() => {
+  const runs = Array.from({length:2},() => batches().map(({rows,interview}) => mock(rows,interview)));
+  const observations = runs[1][0].items[0].observations;
+  observations[0].quote = observations[1].quote;
+  const report = evaluateCorpus(runs);
+  assert.deepEqual(report.failures,[]);
+  assert.equal(report.correspondence.review.length,1);
+  const [notice] = report.correspondence.review;
+  assert.equal(notice.id,'specific');
+  assert.ok(notice.differentEvidence.includes('E2'));
+  assert.ok(report.correspondence.sameSourceAndSpan < report.correspondence.sameCheck);
+});
+
+test('반복되는 중간 문장을 지워 원문에 없는 인용을 만들지 않으며 순서가 달라도 근거가 안정적이다',() => {
+  const a = '내용을 확인하겠습니다.', b = '동료에게 도움을 부탁하겠습니다.';
+  const row = { bank:'LJ-1-1',status:'answered',text:[a,b,a,'이유를 설명하겠습니다.'].join(' '),
+    annotations:[[1,b,'E2'],[1,a,'E2']] };
+  const i = fixture([row]), raw = mock([row],i);
+  assert.ok(row.text.includes(groundedInput(i).turns[0].answers[0].text));
+  const result = compileGrounded(raw,i);
+  raw.items[0].observations.reverse();
+  assert.deepEqual(compileGrounded(raw,i),result);
+  assert.equal(result.items[0].evidence,a);
+});
+
+test('준비와 맞춤 안내의 문장 틀, 모순 근거, 결과의 다음 문항 추천이 실제 답변을 따른다',() => {
+  const r = score(['preparation-weak','tailored-partial','specific','blank'].map(row));
+  assert.match(r.items[0].intent,/어려움/);
+  assert.match(r.items[0].example,/연습/);
+  assert.doesNotMatch(r.items[0].improvement,/지원 이유|관심이 생긴/);
+  assert.match(r.items[1].example,/여행객/);
+  assert.doesNotMatch(r.items[1].improvement,/긴급|협력/);
+  assert.equal(r.practiceTurnId,r.items[0].turnId);
+  assert.ok(r.summary.includes(r.items[0].improvement));
+  const full = score(['specific','blank'].map(row));
+  assert.equal(full.practiceTurnId,full.items[1].turnId);
+  const i = fixture([row('conflict')]);
+  const raw = mock([row('conflict')],i);
+  raw.items[0].observations[0].checks.push('J2');
+  const item = compileGrounded(raw,i).items[0];
+  assert.equal(item.strength,'');
+  assert.ok(!item.criteria.some(c => c.code === 'J2'));
 });
 
 test('미답변은 호출하지 않고 0점 분모에 포함, 무관 답변 근거는 서버가 원문에서 생성', async t => {
@@ -150,7 +199,7 @@ test('모델의 점수나 인물 추정·허위 경험을 표시하지 않고 �
 test('구버전의 필수 개선점 누락·실제 답변에 없는 인용·성격이나 자신감 단정은 저장 전 차단한다', () => {
   const i = fixture([row('ordinary')]);
   i.settings = POLICY;
-  for (const strength of ['“고객 만족도 99%”를 달성했습니다.', '목소리를 보니 자신감이 부족합니다.', '지원자는 내성적인 사람입니다.']) {
+  for (const strength of ['“고객 만족도 99%”를 달성했습니다.', '목소리를 보니 자신감이 부족합니다.', '지원자는 내성적인 사람입니다.', '자신감이 부족한 것이 목소리에서 드러납니다.', '자세로 볼 때\n긴장한 성격입니다.']) {
     const value = { summary: '연습', items: [{
       turnId: i.turns[0].id, status: 'answered', evidence: '요청', strength,
       improvement: '다음 행동을 말해 보세요.', example: '', scores: [10, 10, 10, 10]

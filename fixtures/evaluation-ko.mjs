@@ -84,10 +84,37 @@ export const cases = [
     [intro, [2, '동료와 역할을 나누고 기다리는 분께 이유를 안내하겠습니다.', 'E3 J3 J4 S2'],
       [3, '두 분께 해결 여부를 묻겠습니다.', 'I4 E4 S3 S4']],
     { followups: [['어떻게 협력하겠습니까?', '동료와 역할을 나누고 기다리는 분께 이유를 안내하겠습니다.'],
-      ['이후 확인할 일이 있나요?', '두 분께 해결 여부를 묻겠습니다.'], ['그 밖에 하고 싶은 말은?', '']] })
+      ['이후 확인할 일이 있나요?', '두 분께 해결 여부를 묻겠습니다.'], ['그 밖에 하고 싶은 말은?', '']] }),
+  sample('preparation','KE-1-1','preparation specific',
+    '소음이 있는 곳에서 요청을 알아듣기 어려울 것 같습니다. 정확히 듣기 위해 안내 방송을 들으며 핵심 단어를 적고 원문과 대조하고 있습니다. 다음에는 동료와 역할극을 하겠습니다.',
+    [75,100],[
+      [1,'소음이 있는 곳에서 요청을 알아듣기 어려울 것 같습니다.','I1 I2 I3 E1 S1 J1 J2'],
+      [1,'정확히 듣기 위해 안내 방송을 들으며 핵심 단어를 적고 원문과 대조하고 있습니다.','I4 E2 E3 E4 S2 S3 J3'],
+      [1,'다음에는 동료와 역할극을 하겠습니다.','S4 J4']
+    ]),
+  sample('preparation-weak','KE-1-1','preparation weak','외국어가 어렵습니다. 열심히 공부하겠습니다.',
+    [10,40],[[1,'외국어가 어렵습니다.','I1 S1 J2'],[1,'열심히 공부하겠습니다.','I4']]),
+  sample('tailored','LJ-3-1','tailored excellent',
+    '두 분의 관심사와 가능한 시간을 먼저 묻겠습니다. 시간이 짧고 역사를 좋아하면 가까운 궁을, 여유가 있고 자연을 좋아하면 산책길을 추천하겠습니다. 이동 시간과 개방 일정을 확인해 알려 드리고 원하는지 묻겠습니다.',
+    [80,100],[
+      [1,'두 분의 관심사와 가능한 시간을 먼저 묻겠습니다.','I1 S1 J1'],
+      [1,'시간이 짧고 역사를 좋아하면 가까운 궁을','I2 E1 E4 S2 J2'],
+      [1,'여유가 있고 자연을 좋아하면 산책길을 추천하겠습니다.','I3 E2 E3 S3 S4'],
+      [1,'이동 시간과 개방 일정을 확인해 알려 드리고 원하는지 묻겠습니다.','I4 J3 J4']
+    ]),
+  sample('tailored-partial','LJ-3-1','tailored partial',
+    '두 분에게 가고 싶은 곳을 여쭤보겠습니다. 시간이 부족한 분께는 가까운 곳을 추천하겠습니다.',
+    [30,65],[[1,'두 분에게 가고 싶은 곳을 여쭤보겠습니다.','I1 S1 J1'],
+      [1,'시간이 부족한 분께는 가까운 곳을 추천하겠습니다.','E1 E3 S2 J2']]),
+  sample('different-conditions',q,'contrast no-conflict',
+    '두 요청을 확인하고 급한 요청이 있으면 먼저 돕겠습니다. 급한 일이 없다면 먼저 말씀하신 분부터 돕고 다른 분께 순서를 설명하겠습니다.',
+    [50,85],[[1,'두 요청을 확인하고 급한 요청이 있으면 먼저 돕겠습니다.','I1 I2 I3 E1 E2 S1 J1 J2'],
+      [1,'급한 일이 없다면 먼저 말씀하신 분부터 돕고 다른 분께 순서를 설명하겠습니다.','S2 S3 J4']])
 ];
 
 export const comparisons = [
+  ['preparation','preparation-weak','higher'], ['tailored','tailored-partial','higher'],
+  ['different-conditions','conflict','higher'],
   ['specific', 'ordinary', 'higher'], ['ordinary', 'vague', 'higher'], ['specific', 'padded', 'higher'],
   ['specific', 'specific-repeat', 'same'], ['specific', 'specific-tail', 'same'],
   ['specific', 'asr-corrected', 'same'], ['specific', 'mixed-instruction', 'same'],

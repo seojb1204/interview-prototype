@@ -153,7 +153,7 @@ function rubricDetails(f, members, rubric) {
     <div class="coaching">
       <h5>다음 연습${f.nextCheck ? ' · ' + esc(f.nextCheck.label) : ''}</h5>
       <p class="preserve">${esc(f.improvement || '질문에 직접 답하는 한 문장부터 시작하세요.')}</p>
-      ${f.example ? `<details><summary>${f.criteria ? '문장 틀 보기 · 자신의 경험으로 채워 보세요' : '참고 예시 보기'}</summary>
+      ${f.example ? `<details><summary>${f.criteria ? '문장 틀 보기 · 자신의 말로 채워 보세요' : '참고 예시 보기'}</summary>
       <p class="preserve">${esc(f.example)}</p></details>` : ''}
     </div>
     <details class="rubric">
@@ -161,9 +161,15 @@ function rubricDetails(f, members, rubric) {
       ${f.criteria && f.status === 'answered' ? '<p class="small">영역마다 확인된 항목 1개당 배점의 ¼을 반영합니다. 같은 문장이 여러 항목을 뒷받침할 수 있습니다.</p>' : ''}
       ${dimension.map((name,n) => {
         const items = f.criteria?.filter(c => c.code.startsWith(category[n])) || [];
+        const excerpts = new Map();
+        for (const item of items) {
+          const key = JSON.stringify([item.sourceTurnId,item.quote]);
+          if (!excerpts.has(key)) excerpts.set(key,{...item,labels:[]});
+          excerpts.get(key).labels.push(item.label);
+        }
         return `<div class="criterion"><div class="row"><strong>${name}</strong>
           <span>${esc(f.scores[n])} / ${esc(rubric[n])}</span></div>
-          ${items.map(c => `<div><span>${esc(c.label)}</span>${evidence(c)}</div>`).join('')}</div>`;
+          ${[...excerpts.values()].map(c => `<div><span>${esc(c.labels.join(' · '))}</span>${evidence(c)}</div>`).join('')}</div>`;
       }).join('')}
     </details>`;
 }
@@ -177,7 +183,8 @@ export function showReview(i, user, status) {
     t, n, f:r.items.find(item => item.turnId === t.id),
     tails:grouped ? i.turns.filter(x => x.parent === t.id) : []
   }));
-  const focus = rows.filter(row => !row.t.parent && row.f.status !== 'unanswered')
+  const focus = rows.find(row => !row.t.parent && row.t.id === r.practiceTurnId) ||
+    rows.filter(row => !row.t.parent && row.f.status !== 'unanswered')
     .sort((a,b) => a.f.score - b.f.score)[0] || rows[0];
   const retry = (row, label) => repeat ? btn(label,'repeat','soft',dataId(row.t.id)) : '';
   const answered = rows.filter(row => row.f.status !== 'unanswered').length;
@@ -211,6 +218,7 @@ export function showReview(i, user, status) {
       <div class="row"><span class="badge">${n+1}. ${t.parent ? '추가 질문' : '원질문'} · ${itemLabel(f)}</span>
         <strong>${esc(f.score)}<small> / 100</small></strong></div>
       <h3>${esc(t.question)}</h3>
+      ${f.intent ? `<p class="small"><strong>질문의 핵심</strong> · ${esc(f.intent)}</p>` : ''}
       ${displayAnswer(i,t,f,user)}
       ${tails.map((x,j) => `<h4>꼬리질문 ${j+1} · ${esc(x.question)}</h4>${displayAnswer(i,x,f,user)}`).join('')}
       ${rubricDetails(f,[t,...tails],i.settings.rubric)}

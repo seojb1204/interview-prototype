@@ -11,6 +11,7 @@
     "demo": "node --env-file-if-exists=.env server.mjs --dev --demo",
     "test": "node --test tests/*.test.mjs",
     "check": "node scripts/check.mjs",
+    "qa:offline": "node scripts/offline-qa.mjs",
     "qa:evaluation": "node scripts/evaluation-check.mjs",
     "qa:records": "node --expose-gc scripts/record-benchmark.mjs",
     "qa:speech": "node scripts/speech-check.mjs",

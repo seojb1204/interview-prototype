@@ -26,6 +26,10 @@ export function evaluateCorpus(runs) {
   const stats = new Map(cases.map(row => [row.id, { id: row.id, scores: [], statuses: [], foci: [], anchors: [] }]));
   const failures = [];
   let quotes = 0, pairChecks = 0;
+  // Exact occurrence alone cannot detect a genuine sentence attached to
+  // the wrong criterion. Surface disagreements with the authored reference
+  // for review. Alternate defensible readings are not automatic failures.
+  const correspondence = { expected:0,observed:0,sameCheck:0,sameSourceAndSpan:0,review:[] };
   for (const [n, run] of runs.entries()) {
     for (const [index, { interview, rows }] of groups.entries()) {
       let result;
@@ -47,6 +51,24 @@ export function evaluateCorpus(runs) {
         if (Boolean(item.conflicts.length) !== Boolean(row.conflicts)) reasons.push('conflict');
         if (!item.improvement || !item.example) reasons.push('action or frame missing');
         const allowed = interview.turns.filter(t => t.id === item.turnId || t.parent === item.turnId);
+        const expected = new Map(row.annotations.flatMap(([index,quote,codes]) =>
+          codes.split(' ').map(code => [code,{ turn:allowed[index-1].id,quote }])));
+        correspondence.expected += expected.size;
+        correspondence.observed += item.criteria.length;
+        const notes = { run:n+1,id:row.id,missing:[],extra:[],differentEvidence:[] };
+        for (const c of item.criteria) {
+          const ref = expected.get(c.code);
+          if (!ref) { notes.extra.push(c.code); continue; }
+          correspondence.sameCheck++;
+          if (ref.turn === c.sourceTurnId && (ref.quote.includes(c.quote) || c.quote.includes(ref.quote))) {
+            correspondence.sameSourceAndSpan++;
+          } else notes.differentEvidence.push(c.code);
+          expected.delete(c.code);
+        }
+        notes.missing = [...expected.keys()];
+        if (notes.missing.length || notes.extra.length || notes.differentEvidence.length) {
+          correspondence.review.push(notes);
+        }
         for (const anchor of [...item.criteria, ...item.conflicts]) {
           const source = allowed.find(t => t.id === anchor.sourceTurnId);
           if (!source?.answer.text.includes(anchor.quote)) reasons.push('incorrect quotation');
@@ -71,7 +93,7 @@ export function evaluateCorpus(runs) {
       focusVariants: new Set(stat.foci).size, checkSetVariants: new Set(stat.anchors).size };
   });
   return { mode: mock ? 'synthetic-annotation-replay' : 'supplied-offline-responses',
-    cases: cases.length, runs: runs.length, pairChecks, quotes, failures, results };
+    cases: cases.length, runs: runs.length, pairChecks, quotes, correspondence, failures, results };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

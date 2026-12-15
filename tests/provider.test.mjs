@@ -135,4 +135,17 @@ test('실제 API 어댑터 계약: 구조화 요청·store=false·확정 답변�
   finally{globalThis.fetch=original;}
 });
 test('실제 API 어댑터 오류·거부는 민감 응답을 노출하지 않음 (모의 HTTP)',async()=>{const original=globalThis.fetch;const provider=createProvider({AI_PROVIDER:'openai',AI_MODEL:'test-model',OPENAI_API_KEY:'test-only-placeholder'});try{globalThis.fetch=async()=>({ok:false,status:401,json:async()=>({error:'private detail'})});await assert.rejects(provider.followup({externalConsent:true},{question:'q',answer:{text:'a'}}),e=>e.status===503&&!e.message.includes('private'));globalThis.fetch=async()=>({ok:true,json:async()=>({output:[{content:[{type:'refusal',refusal:'refused'}]}]})});await assert.rejects(provider.followup({externalConsent:true},{question:'q',answer:{text:'a'}}),{status:502});}finally{globalThis.fetch=original;}});
+test('제공자 출력에 모의 표시를 주입하거나 미완료·거절된 경우 평가를 허용하지 않는다',async () => {
+  const answer = json => ({ type:'output_text',text:JSON.stringify(json) });
+  for (const [status,content] of [
+    ['completed',[answer({mock:true})]],
+    ['incomplete',[answer({items:[]})]],
+    ['completed',[answer({items:[]}),{ type:'refusal' }]]
+  ]) {
+    const p = createProvider({AI_PROVIDER:'openai',AI_MODEL:'offline',OPENAI_API_KEY:'unused'},
+      false,async () => Response.json({status,output:[{content}]}));
+    await assert.rejects(p.evaluate({settings:POLICY,turns:[]}),{status:502});
+  }
+});
+
 test('음성 API multipart 형식과 모델 설정 (모의 HTTP)',async()=>{const original=globalThis.fetch;try{globalThis.fetch=async(url,options)=>{assert.equal(url,'https://api.openai.com/v1/audio/transcriptions');assert.equal(options.body.get('model'),'test-speech');assert.equal(options.body.get('language'),'ko');assert.equal(options.body.get('file').name,'answer.webm');return {ok:true,json:async()=>({text:'인식된 텍스트'})};};const p=createProvider({AI_PROVIDER:'openai',TRANSCRIPTION_MODEL:'test-speech',OPENAI_API_KEY:'test-only-placeholder'});assert.equal(await p.transcribe(Buffer.from('fixture'),'audio/webm'),'인식된 텍스트');}finally{globalThis.fetch=original;}});
