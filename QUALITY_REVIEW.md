@@ -1,10 +1,16 @@
 # MyInterview 품질 검토
 
-2026-12-15 18시 49분 KST · **MyInterview 단독 배포 완료** · [서비스 열기](https://mock-interview.43-200-27-67.sslip.io/) · [최종 검사 증거](docs/quality/deployment-20261215.json)
+2026-12-17 13시 21분 KST · **MyInterview 단독 배포 완료** · [서비스 열기](https://mock-interview.43-200-27-67.sslip.io/) · [12월 15일 첫 배포 검사 기록](docs/quality/deployment-20261215.json)
 
 학생은 평가 근거를 답변에서 찾고, 보완할 문항부터 같은 원질문을 다시 연습할 수 있다. 교수자는 피드백이 필요한 학생과 녹화가 있는 기록을 걸러서 검토할 수 있다. 음성·영상은 내용 점수에 들어가지 않는다.
 
-## 현재 운영 버전 · 2026-12-15 20시 03분 KST
+## 현재 운영 버전 · 2026-12-17 13시 21분 KST
+
+배포 커밋 `5f3af88198e7b6f089f2288f75accb88ee007ad4`, 로컬 태그 `release/myinterview-20261217-5f3af88`. 이전 버전 264d5e6에서 공개 JS 4개(app, input-meter, practice-ui, video-capture)를 변경했다. 카메라·마이크 권한 요청이 거부되면 점검 또는 녹음 재시도를 제공한다. Android에서는 채팅 버블 등 오버레이를 닫도록 안내한다. 브라우저 오류만으로 거부 원인을 확정하지 않는다.
+
+전환 전 SQLite 백업(04:21:08 UTC)의 무결성·외래키·테이블별 건수와 유휴 상태를 확인했다. 전환 후 실행 경로, 파일 45개, 백업 타이머, 공개 HTTPS 자산 16개와 상태 검사 통과. Chrome 390·1280px 인증 진입에 오류가 없었다. 격리 Chrome에서 권한 거부와 재시도를 모사했고 `node scripts/recovery-browser-check.mjs --permissions-only`로 미리보기 재시도 후 초안·마감 유지와 녹음·영상 미전송을 재확인했다. 실제 Android 오버레이와 실계정 면접은 미검증이다. GitHub 푸시와 유료 API 호출은 없었다.
+
+## 이전 운영 버전 · 2026-12-15 20시 03분 KST
 
 후속 배포 qa-20261215-264d5e6 (로컬 태그 release/myinterview-20261215-264d5e6). review.js와 speech-analysis.js만 교체했다. 첫 시도에서 내부 상태 검사에 운영 Host가 빠져 403으로 자동 복구했다. 기존 버전에서 올바른 Host로 사전 검증하고 새 SQLite 백업(11:02:39 UTC) 무결성·외래키·건수 대조 후 재전환했다. 실행 경로와 45개 파일, 백업 타이머, 공개 HTTPS 자산 16개와 상태 검사 통과. Chrome 390·1280px 인증 진입 화면 오류 없음. 로그인 후 결과는 격리 환경에서 검증했다. GitHub에 푸시하지 않았다. 아래 첫 배포 증거와 기존 태그는 당시 기준이다.
 
