@@ -62,8 +62,17 @@ try {
   const draft = store.draft(s,active.id,{ turnId:active.turns[0].id,version:0,text:'이전 버전의 원고' });
   const v1 = old.settings.rubricVersion;
   assert.notEqual(v1,EVIDENCE_VERSION);
+  const previousBank = store.questions().filter(q=>q.metadata);
+  assert.equal(previousBank.length,63);
 
   reopen(Store);
+  function verifyBank() {
+    const bank = store.questions().filter(q=>q.metadata);
+    assert.deepEqual(bank.filter(q=>q.metadata.kind!=='application'),previousBank);
+    assert.equal(bank.filter(q=>q.metadata.kind==='application').length,22);
+    assert.equal(new Set(bank.map(q=>q.id)).size,85);
+  }
+  verifyBank();
   assert.deepEqual(store.read(p,first.id),old);
   assert.deepEqual(store.get(active.id),draft);
   denied(other,first.id);
@@ -101,6 +110,7 @@ try {
   verify();
   reopen(Store);
   verify();
+  verifyBank();
   store.consent(s,false);
   store.consent(s,true);
   denied(p,legacy.id);
@@ -109,6 +119,7 @@ try {
   denied(store.user(p2.id),repeat.id);
   console.log(JSON.stringify({base, synthetic:true, oldToNew:true, versions:[v1,EVIDENCE_VERSION],
     rows:rows.length, integrityChecks:4, rollbackRead:true, reupgrade:true, roleAndConsent:true,
+    previousQuestionsPreserved:previousBank.length, applicationQuestions:22,
     limitation:'Read-only old code path on v2 rows. No old evaluator on v2, live users or real objects.'}));
 } finally {
   store?.db.close();

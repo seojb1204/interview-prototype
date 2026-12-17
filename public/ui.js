@@ -21,6 +21,8 @@ export const modeName = mode => mode === 'basic' ? '기본 면접' : '추가 질
 export const sourceLabel = value =>
   ['프로토타입 예시 · 실제 기출 아님','AI 생성 질문 · 실제 기출 아님'].includes(value) ? '' : value;
 export const airline = (status, id) => status.airlines[id] || id || '직접 선택·공통';
+export const practiceName = (status, item) => airline(status, item.airline) +
+  (item.questionStyle === 'application' ? ' · 서류 기출' : '');
 export const dataId = id => `data-id="${esc(id)}"`;
 
 export function toast(text) {

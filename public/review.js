@@ -1,4 +1,4 @@
-import { $, esc, btn, date, modeName, airline, dataId, shell, jump } from './ui.js';
+import { $, esc, btn, date, modeName, practiceName, dataId, shell, jump } from './ui.js';
 
 const dimension = ['질문 의도','구체적 근거','전달 구조','직무·상황 판단'];
 const category = ['I','E','S','J'];
@@ -223,7 +223,7 @@ export function showReview(i, user, status) {
   const newRubric = rows.every(row => row.f.criteria);
   const heading = newRubric ? '다음 연습 제안' : rows.length + '문항 중 ' + answered + '개 답변';
   shell(`<div class="row trail">${btn('← 기록 목록으로','records','quiet')}
-    <span>${date(i.createdAt)} · ${esc(airline(status, i.settings.airline))} · ${modeName(i.mode)}</span></div>
+    <span>${date(i.createdAt)} · ${esc(practiceName(status, i.settings))} · ${modeName(i.mode)}</span></div>
     <h1>${staff ? esc(i.studentName) + ' · 면접 결과' : '오늘의 연습을 돌아보세요.'}</h1>
     ${r.mock ? '<div class="notice">모의 결과 · 실제 AI 평가가 아닙니다. 이 점수로 답변의 수준을 판단하지 마세요.</div>' : ''}
     ${flagged.length ? `<div class="notice">${flagged.join(', ')}번 문항은 한 인용문으로 모든 항목에 점수가 부여됐습니다. 영역별 근거를 확인하세요.</div>` : ''}
@@ -250,6 +250,7 @@ export function showReview(i, user, status) {
     ${rows.map(({ t,n,f,tails }) => `<article class="card review-question" id="question-${n}">
       <div class="row"><span class="badge">${n+1}. ${t.parent ? '추가 질문' : '원질문'} · ${itemLabel(f)}</span>
         <strong>${esc(f.score)}<small> / 100</small></strong></div>
+      ${t.materialLabel ? `<small>${esc(t.materialLabel)}</small>` : ''}
       <h3>${esc(t.question)}</h3>
       ${f.intent ? `<p class="small"><strong>질문의 핵심</strong> · ${esc(f.intent)}</p>` : ''}
       ${displayAnswer(i,t,f,user)}

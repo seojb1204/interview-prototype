@@ -1,8 +1,27 @@
-import { $, esc, btn, airline, shell, sourceLabel, providerNotice } from './ui.js';
+import { $, esc, btn, practiceName, shell, sourceLabel, providerNotice } from './ui.js';
+
+const styles = {
+  mixed:'섞어서 · 기출 3개와 변형 2개', past:'기출 중심', variant:'변형 중심', application:'서류 기출 기반'
+};
+function updateStyles(airline, options) {
+  const select = $('#question-style');
+  if (select.dataset.airline !== airline) {
+    const previous = select.value;
+    select.replaceChildren(...Object.entries(options).map(([style,count]) =>
+      new Option(styles[style] + (style === 'application' ? ' · ' + count + '문항' : ''),style)));
+    if (Object.hasOwn(options,previous)) select.value = previous;
+    select.dataset.airline = airline;
+  }
+  const hint = $('#style-hint');
+  hint.textContent = select.value === 'application' ? '자기소개서 문항을 면접 질문으로 바꿨어요.' :
+    ['EK','QR'].includes(airline) ? '외항사도 한국어로 연습합니다.' : '';
+  hint.hidden = !hint.textContent;
+  return options[select.value];
+}
 
 function questionSettings(status, questions, repeat) {
   if (repeat) return `<div class="repeat-preview">
-    <strong>${esc(airline(status, repeat.airline))} · 같은 원질문 ${repeat.count}개</strong>
+    <strong>${esc(practiceName(status, repeat))} · 같은 원질문 ${repeat.count}개</strong>
     <p>첫 질문</p><blockquote>${esc(repeat.first)}</blockquote>
     <p class="small">선택한 질문을 먼저 연습합니다. 이전 답변은 그대로 남고, 추가 질문은 새 답변에 따라 달라질 수 있어요.</p>
     ${btn('새 질문으로 변경', 'setup','quiet')}</div>`;
@@ -12,11 +31,8 @@ function questionSettings(status, questions, repeat) {
       <option value="legacy">기존 질문 직접 선택</option></select>
     <div id="bank-options">
       <label for="question-style">출제 방식</label>
-      <select id="question-style" name="questionStyle">
-        <option value="mixed">섞어서 · 기출 3개와 변형 2개</option>
-        <option value="past">기출 중심</option><option value="variant">변형 중심</option>
-      </select>
-      <small>외항사도 한국어로 연습합니다.</small>
+      <select id="question-style" name="questionStyle" aria-describedby="style-hint"></select>
+      <small id="style-hint" hidden></small>
     </div>
     <div id="legacy-options" hidden>
       <label for="selection">질문 선택</label>
@@ -112,9 +128,11 @@ export function showSetup(status, me, questions, repeat, stopCheck) {
     }
     $('#followup-help').textContent = legacy ? '원질문마다 추가 질문 1개가 이어져요.' :
       '원질문마다 최대 3개까지 이어져요. 답변이 충분하거나 건너뛰면 멈춰요.';
+    const airline = !repeat && $('#airline').value;
+    const bankCount = !repeat && !legacy && updateStyles(airline,status.bankOptions[airline]);
     const data = new FormData(form);
     const count = repeat?.count ?? (manual ? data.getAll('question').length :
-      legacy ? Math.min(questions.length,status.policy.questionCount) : status.policy.questionCount);
+      legacy ? Math.min(questions.length,status.policy.questionCount) : bankCount);
     const seconds = (Number(data.get('prepareSeconds')) + Number(data.get('answerSeconds'))) * count;
     const duration = [Math.floor(seconds / 60) ? Math.floor(seconds / 60) + '분' : '',
       seconds % 60 ? (seconds % 60) + '초' : ''].filter(Boolean).join(' ');

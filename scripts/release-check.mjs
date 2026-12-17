@@ -7,7 +7,7 @@ import { get } from 'node:https';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { AIRLINES, BANK_VERSION } from '../question-bank.mjs';
+import { AIRLINES, BANK_OPTIONS, BANK_VERSION } from '../question-bank.mjs';
 import { POLICY } from '../policy.mjs';
 
 const origin = 'https://mock-interview.43-200-27-67.sslip.io';
@@ -57,7 +57,7 @@ export function fileMatch(file, bytes, expected) {
 
 // Field names are part of the client/server contract. Never persist a full live response.
 export function statusContract(status, requirePortal = false) {
-  const expected = ['dev','mediaEnabled','professorScope','policy','airlines','bankVersion','ai','google'];
+  const expected = ['dev','mediaEnabled','professorScope','policy','airlines','bankOptions','bankVersion','ai','google'];
   if (requirePortal) expected.push('dongseol');
   const keys = Object.keys(status);
   const extra = keys.filter(key => !expected.includes(key)).sort();
@@ -95,7 +95,7 @@ export async function checkRelease(sha, read, model) {
     healthy:JSON.parse(health.bytes).status === 'ok',
     noStore:status.headers['cache-control'] === 'no-store',
     production:s.dev === false, media:s.mediaEnabled === true, scope:s.professorScope === 'all-new',
-    bank:s.bankVersion === BANK_VERSION && isDeepStrictEqual(s.airlines,AIRLINES),
+    bank:s.bankVersion === BANK_VERSION && isDeepStrictEqual(s.airlines,AIRLINES) && isDeepStrictEqual(s.bankOptions,BANK_OPTIONS),
     policy:isDeepStrictEqual(s.policy,POLICY),
     googleConfigured:s.google === 'configured-unverified',
     aiConfigured:s.ai?.provider === 'openai' && s.ai?.model === expectedModel && s.ai?.evaluation === 'configured-unverified',

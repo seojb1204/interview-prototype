@@ -1,3 +1,5 @@
+import { applicationGuide } from './application-questions.mjs';
+
 // Teaching notes for the existing bank, not extra questions, company facts
 // or a set of model answers. The learner supplies every bracketed detail.
 const guides = {
@@ -135,6 +137,8 @@ const guides = {
 };
 
 export function guideFor(turn) {
+  const application = applicationGuide(turn.questionId);
+  if (application) return { intent:application.intent, example:application.example };
   const key = turn.questionId?.replace(/^bank-v1-/, '');
   if (!Object.hasOwn(guides,key)) return null;
   const [intent,example] = guides[key];

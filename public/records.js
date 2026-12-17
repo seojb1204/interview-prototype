@@ -1,4 +1,4 @@
-import { $, esc, btn, date, stateName, modeName, airline, dataId, shell, jump, providerNotice } from './ui.js';
+import { $, esc, btn, date, stateName, modeName, practiceName, dataId, shell, jump, providerNotice } from './ui.js';
 
 const completed = r => r.status === 'complete';
 const pending = r => completed(r) && !r.myFeedback;
@@ -8,13 +8,13 @@ const filters = {
   all: () => true, completed, ongoing:r => !completed(r), pending, mine:r => r.myFeedback,
   feedback:withFeedback, video:r => r.videoCount > 0
 };
-const normalize = value => value.toLocaleLowerCase('ko-KR').normalize('NFC').replace(/\s+/g, '');
+const normalize = value => value.toLocaleLowerCase('ko-KR').normalize('NFC').replace(/[\s·]+/g, '');
 const pageSize = 12;
 
 export function filterRecords(records, f, status) {
   const query = normalize(f.query);
   return records.filter(r => (!f.owner || r.owner === f.owner) && filters[f.category](r) &&
-    (!query || normalize([r.studentName, airline(status, r.airline), modeName(r.mode), date(r.createdAt),
+    (!query || normalize([r.studentName, practiceName(status, r), modeName(r.mode), date(r.createdAt),
       r.createdAt.slice(0, 10)].join(' ')).includes(query)));
 }
 
@@ -29,7 +29,7 @@ function list(rows, user, status, filtered = false) {
       student ? `<p>첫 면접을 마치면 이곳에서 답변과 피드백을 볼 수 있어요.</p>${btn('첫 면접 시작하기','setup')}`
         : '현재 열람할 수 있는 면접이 없습니다.'}</div>`;
   return rows.map(r => {
-    const title = esc(airline(status, r.airline));
+    const title = esc(practiceName(status, r));
     const done = completed(r);
     return `<article class="record">
       <div class="record-main">
@@ -64,7 +64,7 @@ export function showHome(records, user, status) {
     btn(`<span>${text}</span><strong>${value}</strong><span aria-hidden="true">↗</span>`, action, 'metric',
       category ? `data-category="${category}"` : '');
   const studentWelcome = next ? `<div><span class="hero-label">${stateName[next.status]} · ${date(next.createdAt)}</span>
-      <h2>${esc(airline(status, next.airline))} ${modeName(next.mode)}</h2>
+      <h2>${esc(practiceName(status, next))} ${modeName(next.mode)}</h2>
       <p>원질문 ${next.rootCount}개 중 ${next.answeredCount}개에 답했어요.</p></div>
       <div class="actions">${btn('이어서 연습하기 →', 'open', 'primary', dataId(next.id))}
       ${btn('새 면접 시작하기', 'setup', 'outline')}</div>` :
@@ -92,7 +92,7 @@ export function showHome(records, user, status) {
         block('내 피드백 작성함', records.filter(r => r.myFeedback).length, 'records', 'mine')}
     </div>
     ${student && latestFeedback ? `<div class="row attention">
-      <span>${esc(airline(status, latestFeedback.airline))} 연습에 교수자 피드백이 있어요.</span>
+      <span>${esc(practiceName(status, latestFeedback))} 연습에 교수자 피드백이 있어요.</span>
       ${btn('피드백 읽기 →','open','quiet',dataId(latestFeedback.id) + ' data-section="comments"')}</div>` : ''}
     <section class="card record-card"><div class="row section-header"><h2>최근 연습 기록</h2>
       ${btn('전체 보기 →','records','quiet','data-category="all"')}</div>

@@ -1,7 +1,9 @@
 import { randomInt } from 'node:crypto';
+import { APPLICATION_BANK, APPLICATION_VERSION } from './application-questions.mjs';
 
-export const BANK_VERSION='airlines-20261208-v1';
-export const AIRLINES={KE:'대한항공',OZ:'아시아나항공','7C':'제주항공',LJ:'진에어',EK:'에미레이트',QR:'카타르항공'};
+const INTERVIEW_VERSION='airlines-20261208-v1';
+export const BANK_VERSION=APPLICATION_VERSION;
+export const AIRLINES={KE:'대한항공',OZ:'아시아나항공','7C':'제주항공',LJ:'진에어',RS:'에어서울',BX:'에어부산',ZE:'이스타항공',YP:'에어프레미아',EK:'에미레이트',QR:'카타르항공'};
 export const SOURCES={
  KE:{url:'https://community.linkareer.com/pass-review/4945382',year:'2025 상반기',kind:'지원자 후기',location:'영어 인터뷰·임원 면접'},
  OZ:{url:'https://m.jobkorea.co.kr/Start/Review/view?C_Idx=80&Ctgr_Code=3',year:'2015 하반기',kind:'지원자 후기',location:'캐빈승무원 인턴 및 남자 승무원 후기'},
@@ -63,19 +65,35 @@ export const FOLLOWUP_CANDIDATES={
  EK:['팀 전체 행동 중 본인이 직접 한 일은 무엇입니까?','다른 선택지 대신 그 방법을 택한 이유는 무엇입니까?','결과와 다음에 바꾸고 싶은 점을 말해 주세요.'],
  QR:['준비 과정에서 실제로 확인하거나 실행한 일은 무엇입니까?','기대와 실제 근무 환경이 다르면 어떻게 적응하겠습니까?','적응이 어려울 때 어떤 도움을 요청하겠습니까?']
 };
-export const BANK=Object.entries(rows).flatMap(([airline,rs])=>rs.flatMap(([category,original,variant],index)=>{
+const interviewBank=Object.entries(rows).flatMap(([airline,rs])=>rs.flatMap(([category,original,variant],index)=>{
  const family=`${airline}-${index+1}`;
  return [original,variant].map((text,n)=>({id:`bank-v1-${family}-${n}`,text,category,source:SOURCES[airline].url,example:n,
- metadata:{airline,family,kind:n?'variant':'reported',sourceId:airline,sourceYear:SOURCES[airline].year,sourceKind:SOURCES[airline].kind,sourceLocation:SOURCES[airline].location,verifiedAt:'2026-12-08',verification:'public-text-confirmed-not-official',version:BANK_VERSION}}));
+ metadata:{airline,family,kind:n?'variant':'reported',sourceId:airline,sourceYear:SOURCES[airline].year,sourceKind:SOURCES[airline].kind,sourceLocation:SOURCES[airline].location,verifiedAt:'2026-12-08',verification:'public-text-confirmed-not-official',version:INTERVIEW_VERSION}}));
 }));
 const jejuSource='https://community.linkareer.com/pass-review/3222402';
 for(const [id,text,category,airline,family,kind] of [
  ['bank-v1-7C-6-0','제주항공 승무원이 된다면 어떤 장점을 들어 지인에게 회사를 소개하겠습니까?','의견','7C','7C-6','reported'],
  ['bank-v1-7C-6-1','고객이 기대한 서비스와 실제 제공 범위가 다를 때 어떻게 설명하겠습니까?','상황','7C','7C-6','variant'],
  ['bank-v1-LJ-1-2','동료에게 업무를 인계했지만 승객이 다시 본인을 찾으면 어떻게 설명하고 협력하겠습니까?','상황','LJ','LJ-1','variant']
-])BANK.push({id,text,category,source:airline==='7C'?jejuSource:SOURCES.LJ.url,example:kind==='variant'?1:0,metadata:{airline,family,kind,sourceId:airline==='7C'?'7C-review':airline,sourceYear:airline==='7C'?'2024 상반기':'2016 상반기',sourceKind:'지원자 후기',sourceLocation:airline==='7C'?'실무면접 실제 질문':'객실승무원 역할극',verifiedAt:'2026-12-08',verification:'public-text-confirmed-not-official',version:BANK_VERSION}});
+])interviewBank.push({id,text,category,source:airline==='7C'?jejuSource:SOURCES.LJ.url,example:kind==='variant'?1:0,metadata:{airline,family,kind,sourceId:airline==='7C'?'7C-review':airline,sourceYear:airline==='7C'?'2024 상반기':'2016 상반기',sourceKind:'지원자 후기',sourceLocation:airline==='7C'?'실무면접 실제 질문':'객실승무원 역할극',verifiedAt:'2026-12-08',verification:'public-text-confirmed-not-official',version:INTERVIEW_VERSION}});
+
+// Append new editions without changing existing interview snapshots or re-seeding old rows.
+export const BANK_EDITIONS=[
+  {version:INTERVIEW_VERSION, questions:interviewBank, candidates:FOLLOWUP_CANDIDATES},
+  {version:APPLICATION_VERSION, questions:APPLICATION_BANK}
+];
+export const BANK=BANK_EDITIONS.flatMap(edition=>edition.questions);
+export const BANK_OPTIONS=Object.fromEntries(Object.keys(AIRLINES).map(airline=>{
+  const count=APPLICATION_BANK.filter(q=>q.metadata.airline===airline).length;
+  return [airline,{
+    ...(Object.hasOwn(SOURCES,airline) ? {mixed:5,past:5,variant:5} : {}),
+    ...(count ? {application:count} : {})
+  }];
+}));
 export function shuffled(xs){const a=[...xs];for(let j=a.length-1;j>0;j--){const k=randomInt(j+1);[a[j],a[k]]=[a[k],a[j]];}return a;}
 export function selectBank(questions,airline,style,count=5){
+ if(style==='application')return questions.filter(q=>q.metadata?.airline===airline &&
+   q.metadata.kind==='application' && q.metadata.verification==='course-material-not-official');
  const pool=questions.filter(q=>q.metadata?.airline===airline && q.metadata.verification==='public-text-confirmed-not-official');
  const families=shuffled([...new Set(pool.map(q=>q.metadata.family))]);
  const kinds=style==='mixed'?shuffled(['reported','reported','reported','variant','variant']):Array(count).fill(style==='past'?'reported':'variant');

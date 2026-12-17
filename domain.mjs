@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, randomInt } from 'node:crypto';
 import { POLICY, BANK_POLICY, EXAMPLES } from './policy.mjs';
-import { BANK, BANK_VERSION, AIRLINES, FOLLOWUP_CANDIDATES, selectBank } from './question-bank.mjs';
+import { BANK_EDITIONS, BANK_VERSION, BANK_OPTIONS, selectBank } from './question-bank.mjs';
 import {configurePractice, writable, pendingVoice} from './practice.mjs';
 
 export class Fault extends Error { constructor(status, message) { super(message); this.status = status; } }
@@ -41,13 +41,17 @@ export class Store {
       CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY, actor TEXT, action TEXT, target TEXT, at TEXT);
       CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);`);
     this.db.exec('CREATE TABLE IF NOT EXISTS question_metadata(question TEXT PRIMARY KEY REFERENCES questions(id), data TEXT); CREATE TABLE IF NOT EXISTS followup_candidates(airline TEXT PRIMARY KEY, data TEXT)');
-    if(!this.db.prepare('SELECT 1 FROM meta WHERE key=?').get(BANK_VERSION))this.transaction(()=>{
-      for(const q of BANK){
-        this.db.prepare('INSERT INTO questions(id,text,category,source,example) VALUES(?,?,?,?,?)').run(q.id,q.text,q.category,q.source,q.example);
-        this.db.prepare('INSERT INTO question_metadata VALUES(?,?)').run(q.id,JSON.stringify(q.metadata));
+    const installed = this.db.prepare('SELECT 1 FROM meta WHERE key=?');
+    if(BANK_EDITIONS.some(e => !installed.get(e.version))) this.transaction(()=>{
+      for(const { version, questions, candidates } of BANK_EDITIONS){
+        if(installed.get(version)) continue;
+        for(const q of questions){
+          this.db.prepare('INSERT INTO questions(id,text,category,source,example) VALUES(?,?,?,?,?)').run(q.id,q.text,q.category,q.source,q.example);
+          this.db.prepare('INSERT INTO question_metadata VALUES(?,?)').run(q.id,JSON.stringify(q.metadata));
+        }
+        for(const [airline,items] of Object.entries(candidates || {})) this.db.prepare('INSERT INTO followup_candidates VALUES(?,?)').run(airline,JSON.stringify(items));
+        this.db.prepare('INSERT INTO meta VALUES(?,?)').run(version,'1');
       }
-      for(const [airline,items] of Object.entries(FOLLOWUP_CANDIDATES))this.db.prepare('INSERT INTO followup_candidates VALUES(?,?)').run(airline,JSON.stringify(items));
-      this.db.prepare('INSERT INTO meta VALUES(?,?)').run(BANK_VERSION,'1');
     });
     if (!this.db.prepare('SELECT 1 FROM meta WHERE key=?').get('seed')) {
       this.transaction(() => {
@@ -200,10 +204,14 @@ export class Store {
     if (b.repeat !== undefined) qs = this.repeatQuestions(actor, b);
     else if (!bankMode) qs = this.questions().filter(q => !q.metadata);
     if(bankMode){
-      requireThat(Object.hasOwn(AIRLINES,b.airline) && ['past','variant','mixed'].includes(b.questionStyle),400,'항공사와 출제 방식을 확인하세요.');
-      requireThat(!b.questionIds?.length,400,'항공사 면접은 시스템이 5문항을 선택합니다.');
-      qs ??= selectBank(this.questions(),b.airline,b.questionStyle);
-      requireThat(qs.length===5,409,'선택한 방식의 질문이 부족합니다. 다른 출제 방식을 선택하세요.');
+      requireThat(typeof b.airline==='string' && Object.hasOwn(BANK_OPTIONS,b.airline) &&
+        typeof b.questionStyle==='string' && Object.hasOwn(BANK_OPTIONS[b.airline],b.questionStyle),400,'항공사와 출제 방식을 확인하세요.');
+      requireThat(!b.questionIds?.length,400,'항공사 면접은 시스템이 질문을 선택합니다.');
+      if(!b.repeat){
+        const count=BANK_OPTIONS[b.airline][b.questionStyle];
+        qs=selectBank(this.questions(),b.airline,b.questionStyle,count);
+        requireThat(qs.length===count,409,'선택한 방식의 질문이 부족합니다. 다른 출제 방식을 선택하세요.');
+      }
     } else
     if (b.questionIds?.length) {
       requireThat(Array.isArray(b.questionIds) && new Set(b.questionIds).size===b.questionIds.length,400,'중복 질문을 선택할 수 없습니다.');
@@ -212,7 +220,7 @@ export class Store {
     requireThat(qs.length,400,'등록된 질문이 없습니다.');
     const l=this.link(actor.id), i={id:randomUUID(),requestId,owner:actor.id,studentName:actor.name,createdAt:now(),mode:b.mode,saveAudio:b.saveAudio,
       aiProcessing:'automatic-v1',professor:l?.consent?l.professor:null,consentEpoch:l?.consent?l.epoch:null,
-      settings:bankMode?{...BANK_POLICY,airline:b.airline,questionStyle:b.questionStyle,bankVersion:BANK_VERSION}:{...POLICY},status:'active',hidden:false,revision:0,turns:qs.map(q=>({id:randomUUID(),questionId:q.id,question:q.text,source:q.source,example:Boolean(q.example),category:q.category,metadata:q.metadata,parent:null,answer:null,draft:'',draftVersion:0})),feedback:[],result:null};
+      settings:bankMode?{...BANK_POLICY,airline:b.airline,questionStyle:b.questionStyle,questionCount:qs.length,bankVersion:BANK_VERSION}:{...POLICY},status:'active',hidden:false,revision:0,turns:qs.map(q=>({id:randomUUID(),questionId:q.id,question:q.text,source:q.source,example:Boolean(q.example),category:q.category,metadata:q.metadata,parent:null,answer:null,draft:'',draftVersion:0})),feedback:[],result:null};
     configurePractice(i,b);
     if(this.professorScope==='all-new'){requireThat(b.sharingNoticeAccepted===true,400,'전체 교수자 열람 범위를 확인해 주세요.');i.visibility='all-professors-v1';i.sharingNoticeAt=now();}
     return this.save(i);

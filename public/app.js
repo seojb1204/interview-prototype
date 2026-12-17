@@ -1,5 +1,5 @@
 import { PracticeUI } from './practice-ui.js';
-import { $, esc, btn, stateName, modeName, shell, loginView, toast, providerNotice, sourceLabel, airline } from './ui.js';
+import { $, esc, btn, stateName, modeName, shell, loginView, toast, providerNotice, sourceLabel, practiceName } from './ui.js';
 import { initialFilter, showHome, showRecords, showStudents } from './records.js';
 import { mediaDetails, bindMedia, showReview, jumpReview } from './review.js';
 import { repeatSettings, showSetup, startOptions } from './setup.js';
@@ -190,7 +190,7 @@ async function navigate(name, el = null, again = null) {
     if (name === 'students') showStudents(await api('/api/professor/students'),records,me.user,studentFilter);
     if (name === 'setup') showSetup(status,me,await api('/api/questions'),again,() => device.stop());
     if (name === 'consent') consentView();
-    if (name === 'admin') await showAdmin(me,api);
+    if (name === 'admin') await showAdmin(me,api,status);
     repeat = again;
     current = null;
     remember(name);
@@ -318,12 +318,13 @@ function activeQuestion(i, turn) {
   const roots = i.turns.filter(t => !t.parent);
   const number = roots.findIndex(t => t.id === root) + 1;
   const extra = i.turns.filter(t => t.parent === root).findIndex(t => t.id === turn.id) + 1;
+  const source = turn.materialLabel || sourceLabel(turn.source);
   const header = `<div class="question-head">
     <div class="row">
       <span class="badge">원질문 ${number} / ${roots.length}${extra ? ' · 추가 질문 ' + extra : ''}</span>
       ${btn('질문 듣기 ▷','speak','quiet')}
     </div>
-    ${sourceLabel(turn.source) ? `<small>${esc(sourceLabel(turn.source))}</small>` : ''}
+    ${source ? `<small>${esc(source)}</small>` : ''}
     <h2 class="question">${esc(turn.question)}</h2></div>`;
   if (!owns()) return header + '<p>학생이 답변 중입니다.</p>';
   const editor = `<label for="answer-text">나의 답변</label>
@@ -402,7 +403,7 @@ function renderInterview() {
       ${owns() ? btn('면접 종료하고 평가 받기','evaluate','primary') : ''}`;
   }
   shell(`<div class="interview-heading row">
-      <h1>${!owns() ? esc(i.studentName) + ' · ' : ''}${esc(airline(status, i.settings.airline))} ${modeName(i.mode)}</h1>
+      <h1>${!owns() ? esc(i.studentName) + ' · ' : ''}${esc(practiceName(status, i.settings))} ${modeName(i.mode)}</h1>
       <small>${complete.length} / ${i.turns.length}문항 진행</small></div>
     <progress aria-label="면접 진행 상황" value="${complete.length}" max="${i.turns.length}"></progress>
     ${!i.settings.practice && sessionStorage.getItem('recording') === i.id ?
@@ -669,7 +670,7 @@ async function action(name,el) {
     } finally { field.disabled = false; }
     return;
   }
-  if (me.user.role === 'admin') return adminAction(me,api,name,el);
+  if (me.user.role === 'admin') return adminAction(me,api,name,el,status);
 }
 
 observeHistory({

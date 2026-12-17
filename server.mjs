@@ -10,7 +10,7 @@ import { Store, Fault, requireThat, csvPreview, str } from './domain.mjs';
 import { createProvider, Jobs } from './provider.mjs';
 import { modelSchedule } from './model-policy.mjs';
 import { POLICY } from './policy.mjs';
-import { AIRLINES, BANK_VERSION } from './question-bank.mjs';
+import { AIRLINES, BANK_OPTIONS, BANK_VERSION } from './question-bank.mjs';
 import { verifyGoogleToken, googleJson } from './google-auth.mjs';
 import {prepareTurn,beginVoice,canDiscardVoice,discardVoice,expireTurn,writable} from './practice.mjs';
 import {VoiceSessions} from './voice.mjs';
@@ -24,6 +24,10 @@ const token=()=>randomBytes(32).toString('base64url');
 const cookie=(req,key)=>req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith(key+'='))?.slice(key.length+1);
 async function body(req,limit=1000000) { const chunks=[];let size=0;for await(const c of req){size+=c.length;requireThat(size<=limit,413,'요청 크기가 너무 큽니다. 녹음을 나누거나 텍스트를 사용하세요.');chunks.push(c);}return Buffer.concat(chunks); }
 async function json(req) {try{const data=JSON.parse((await body(req)).toString()||'{}');requireThat(data && typeof data==='object' && !Array.isArray(data),400,'요청 내용을 확인하세요.');return data;}catch(e){if(e instanceof Fault)throw e;throw new Fault(400,'JSON 입력이 잘못되었습니다.');}}
+function materialLabel(turn) {
+  const m = turn.metadata;
+  return m?.kind === 'application' ? m.sourceYear + ' · ' + m.sourceKind : undefined;
+}
 function send(res,status,data,headers={}) {
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});
   res.end(JSON.stringify(data,(key,value) => {
@@ -37,7 +41,7 @@ function send(res,status,data,headers={}) {
       return { status:value.status };
     }
     if (res.student && value?.metadata) {
-      return { ...value,metadata:undefined,source:'',example:undefined,questionId:undefined };
+      return { ...value,materialLabel:materialLabel(value),metadata:undefined,source:'',example:undefined,questionId:undefined };
     }
     return value;
   }));
@@ -49,7 +53,7 @@ function recordFor(actor, interview) {
   const {id,owner,studentName,createdAt,mode,status,hidden,result,feedback} = interview;
   const {airline,disclaimer,rubric,rubricVersion} = interview.settings;
   const turns = interview.turns.map(t => {
-    const item = { id:t.id,question:t.question,parent:t.parent,answer:null };
+    const item = { id:t.id,question:t.question,parent:t.parent,answer:null,materialLabel:materialLabel(t) };
     if (!t.answer) return item;
     item.answer = { skipped:t.answer.skipped,text:t.answer.skipped ? '' : t.answer.text };
     if (!t.answer.skipped) {
@@ -61,7 +65,7 @@ function recordFor(actor, interview) {
     return item;
   });
   return {id,owner,studentName,createdAt,mode,status,hidden,turns,result,feedback,
-    settings:{airline,disclaimer,rubric,rubricVersion}};
+    settings:{airline,disclaimer,rubric,rubricVersion,questionStyle:interview.settings.questionStyle}};
 }
 
 const publicFiles = new Set([
@@ -156,7 +160,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         const mediaAsset = mediaEnabled && (p === '/models/selfie_segmenter.tflite' || modelAsset.test(p));
         if (mediaAsset || publicFiles.has(p)) return await sendAsset(req,res,p,mediaAsset);
       }
-      if(p==='/api/status' && method==='GET')return send(res,200,{dev,mediaEnabled,professorScope:store.professorScope,policy:POLICY,airlines:env.BANK_ENABLED==='false'?{}:AIRLINES,bankVersion:BANK_VERSION,ai:provider.status,...(ds?{dongseol:true}:{}),google:Boolean(ds || env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)?'configured-unverified':'disconnected'});
+      if(p==='/api/status' && method==='GET')return send(res,200,{dev,mediaEnabled,professorScope:store.professorScope,policy:POLICY,airlines:env.BANK_ENABLED==='false'?{}:AIRLINES,bankOptions:env.BANK_ENABLED==='false'?{}:BANK_OPTIONS,bankVersion:BANK_VERSION,ai:provider.status,...(ds?{dongseol:true}:{}),google:Boolean(ds || env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)?'configured-unverified':'disconnected'});
       if(p==='/auth/dev' && method==='POST') {
         requireThat(dev && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress),404,'경로를 찾을 수 없습니다.');sameOrigin(req);
         const b=await json(req),user=store.user(b.id);requireThat(user && user.id.startsWith('dev-'),400,'개발 계정을 선택하세요.');

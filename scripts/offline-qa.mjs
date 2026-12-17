@@ -24,7 +24,7 @@ const stages = [
   ['evaluation','scripts/evaluation-check.mjs'],['speech','scripts/speech-check.mjs'],
   ['containers','scripts/video-check.mjs'],
   ['login','scripts/login-browser-check.mjs'],['portal','scripts/portal-browser-check.mjs'],
-  ['bank','scripts/browser-check.mjs'],
+  ['bank','scripts/browser-check.mjs'],['application','scripts/application-browser-check.mjs'],
   ['practice','scripts/practice-browser-check.mjs'],['roles','scripts/roles-browser-check.mjs'],
   ['recovery','scripts/recovery-browser-check.mjs'],['resume','scripts/resume-browser-check.mjs'],
   ['screens','scripts/screen-check.mjs']

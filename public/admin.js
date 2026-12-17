@@ -1,4 +1,4 @@
-import { $, esc, btn, roleName, shell, sourceLabel, toast, dataId } from './ui.js';
+import { $, esc, btn, roleName, shell, sourceLabel, toast, dataId, airline } from './ui.js';
 
 let approved = null;
 
@@ -51,8 +51,10 @@ async function modelStatus(panel,api) {
   }
 }
 
-export async function showAdmin(me, api) {
+export async function showAdmin(me, api, status) {
   const [users,questions] = await Promise.all([api('/api/admin/users'), api('/api/questions')]);
+  const questionTitle = q => q.metadata?.kind === 'application'
+    ? [airline(status,q.metadata.airline),q.metadata.sourceYear,q.metadata.sourceKind,q.text].join(' · ') : q.text;
   approved = null;
   const byId = new Map(users.map(u => [u.id, u.name]));
   shell(`<div class="eyebrow">관리자 도구</div><h1>질문과 참여자 관리</h1><p>역할·배정 변경은 서버에서 검사하며 주요 변경 이력을 기록합니다.</p>
@@ -85,7 +87,7 @@ export async function showAdmin(me, api) {
   </section>
   <section class="card"><h2>질문 등록 · 편집</h2>
     <label for="question-id">편집할 질문</label>
-    <select id="question-id"><option value="">새 질문 등록</option>${questions.map(q=>`<option value="${esc(q.id)}">${esc(q.text)}</option>`).join('')}</select><label for="question-text">질문</label>
+    <select id="question-id"><option value="">새 질문 등록</option>${questions.map(q=>`<option value="${esc(q.id)}">${esc(questionTitle(q))}</option>`).join('')}</select><label for="question-text">질문</label>
     <textarea id="question-text"></textarea>
     <div class="grid"><div><label for="question-category">분류</label>
     <input id="question-category" value="공통"></div><div><label for="question-source">출처</label>
@@ -138,8 +140,8 @@ export async function showAdmin(me, api) {
     questions.splice(0,questions.length,...latest);
     for (const q of latest) {
       const option = options.get(q.id);
-      if (option) option.textContent = q.text;
-      else picker.add(new Option(q.text,q.id));
+      if (option) option.textContent = questionTitle(q);
+      else picker.add(new Option(questionTitle(q),q.id));
     }
     if (id) {
       selection = picker.value = id;
@@ -163,7 +165,7 @@ export async function showAdmin(me, api) {
   };
 }
 
-export async function adminAction(me, api, name, el) {
+export async function adminAction(me, api, name, el, status) {
   if (name === 'assign') {
     const student = $('#assign-student');
     const professor = $('#assign-professor');
@@ -218,5 +220,5 @@ export async function adminAction(me, api, name, el) {
     toast(result.added + '개 질문을 등록했습니다.');
     return;
   } else return;
-  return showAdmin(me, api);
+  return showAdmin(me, api, status);
 }

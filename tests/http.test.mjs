@@ -138,9 +138,34 @@ test('HTTP: 항공사 출제·내부 출처 비공개·타인 수정 차단·묶
  }finally{await app.close();}
 });
 
+test('HTTP: 학생과 교수자에게 서류 문항 연도와 성격만 표시하고 출처 주소와 내부 ID는 숨긴다',async()=>{
+ const {app,client}=await harness(undefined,true,{PROFESSOR_SCOPE:'all-new'});try{
+  const a=await client('student-a'),b=await client('student-b'),p=await client('professor'),admin=await client('admin');
+  const options=(await a('/api/status')).body.bankOptions;
+  assert.deepEqual(options.YP,{application:2});
+  assert.deepEqual(options.KE,{mixed:5,past:5,variant:5,application:3});
+  const data={mode:'basic',saveAudio:false,airline:'YP',questionStyle:'application',requestId:'yp-http',sharingNoticeAccepted:true};
+  assert.equal((await a('/api/interviews',{...data,questionStyle:'past'})).status,400);
+  const i=(await a('/api/interviews',data)).body;
+  assert.equal(i.settings.questionCount,2);
+  const url='/api/interviews/'+i.id;
+  assert.equal((await b(url)).status,403);
+  for(const record of [i,(await a(url)).body,(await p(url)).body,(await admin(url)).body]){
+   assert.equal(record.settings.questionStyle,'application');
+   assert.deepEqual(record.turns.map(q=>q.materialLabel),['2026 2차 · 서류 기출 기반','2026 2차 · 서류 주제 재구성']);
+   assert.ok(record.turns.every(q=>!q.questionId&&!q.source&&!q.metadata));
+   assert.doesNotMatch(JSON.stringify(record),/claude\.ai|bank-app-/);
+  }
+  const q=(await admin('/api/questions')).body.find(q=>q.metadata?.kind==='application');
+  assert.match(q.source,/claude\.ai/);
+  assert.equal((await admin('/api/admin/questions',{...q,example:true,text:'바꾸기'})).status,409);
+ }finally{await app.close();}
+});
+
 test('HTTP: 복구 플래그는 새 은행 시작만 차단하고 기존 묶음 기록 완료를 보존',async()=>{
  const {app,client}=await harness(undefined,true,{BANK_ENABLED:'false'});try{
   const a=await client('student-a');assert.deepEqual((await a('/api/status')).body.airlines,{});
+  assert.deepEqual((await a('/api/status')).body.bankOptions,{});
   const input={mode:'basic',airline:'KE',questionStyle:'mixed',saveAudio:false,requestId:'disable-bank'};
   assert.equal((await a('/api/interviews',input)).status,503);
   let i=app.store.start(app.store.user('dev-student-a'),input);

@@ -1,11 +1,18 @@
 # MyInterview(마이인터뷰) — 항공서비스 모의면접 프로토타입
 
+## 2026-12-17 서류 기출 연습 · 작업 브랜치
+
+- 면접 준비에서 항공사를 고른 뒤 **출제 방식 → 서류 기출 기반**을 선택한다. [수업 자료의 항공사별 문항](https://claude.ai/artifact/L1UWrZAyzRyNi87fA9ocTn#s4) 21개와 [제주항공 여담 주제](https://claude.ai/artifact/L1UWrZAyzRyNi87fA9ocTn#s10) 1개를 면접 연습용으로 재구성했다. 공식 구술 기출로 분류하지 않는다.
+- 대한항공 3개, 아시아나항공 4개, 제주항공 4개, 진에어 4개, 에어서울 1개, 에어부산 3개, 이스타항공 1개, 에어프레미아 2개다. 기존 6개사의 구술 5문항 방식은 유지한다. 항공사 질문은행은 총 10개사 85문항이다.
+- [문항과 학습 지침](application-questions.mjs)에 출처, 시기, 질문 의도, 문장 틀, 꼬리질문 후보를 둔다. 글자 수는 서류 원문의 조건이며 면접 답변에는 적용하지 않는다. 기록에서 `서류 기출`로 검색할 수 있다.
+- 합성 자료로 `node scripts/upgrade-check.mjs`에서 기존 문항·기록 보존을, `node scripts/application-browser-check.mjs`에서 학생·교수자·관리자 화면을 검증한다. Chrome과 Playwright가 필요하다.
+
 ## 2026-12-15 MyInterview 전환 완료
 
 [운영 서비스](https://mock-interview.43-200-27-67.sslip.io/)는 로컬 릴리스 `f173c91`로 전환했다. 동설 로그인을 통합하고 채점과 꼬리질문을 `gpt-6-luna`로 교체했다. 기존 기록과 교수자 열람 정책을 유지한다. **GitHub main과 원격 기능 브랜치의 확인 시점 버전은 `20fef66`이다.** 운영 재배포 시 [현재 배포 절차](deploy/README.md)에서 검증한 릴리스를 확인한다.
 
 - [품질 검토](QUALITY_REVIEW.md)와 [측정·배포 증거](docs/quality/deployment-20261215.json)에서 권한, 합성 녹화·평가, 실요청과 모바일 모사의 범위를 확인할 수 있다.
-- `npm run qa:offline`은 임시 DB와 로컬 대역으로 13단계를 검사한다. `node scripts/evaluation-check.mjs --sample fixtures/luna-20261215.json`은 두 차례의 실응답을 비용 없이 다시 채점한다.
+- `npm run qa:offline`은 임시 DB와 로컬 대역으로 14단계를 검사한다. `node scripts/evaluation-check.mjs --sample fixtures/luna-20261215.json`은 두 차례의 실응답을 비용 없이 다시 채점한다.
 - `npm run qa:preview`로 합성 기록을 열고 콘솔에서 `stop`으로 종료한다. 운영 환경 설정이나 API 키를 복사하지 않는다.
 - 관리자 화면에서 모델 종료 공지를 확인한다. 예비 모델은 비용·품질 확인과 승인 후에만 설정한다. 아래 날짜별 이력의 모델과 운영 상태는 당시 기준이다.
 

@@ -60,8 +60,8 @@ test('상황형에서 확인 뒤 한 조치의 순서는 인용을 묶거나 나
   assert.ok(!contradictory.criteria.some(c=>c.code==='S2'));
 });
 
-test('6개 항공사 63문항의 유형별 기준과 변형 문항의 실제 질문 의도', () => {
-  assert.equal(BANK.length, 63);
+test('10개 항공사 85문항의 유형별 기준과 변형·서류 문항의 실제 질문 의도', () => {
+  assert.equal(BANK.length, 85);
   const profile = q => profileFor({ ...q, questionId: q.id });
   for (const q of BANK) {
     const guide = guideFor({questionId:q.id});
@@ -72,7 +72,7 @@ test('6개 항공사 63문항의 유형별 기준과 변형 문항의 실제 질
   assert.equal(profile(BANK.find(q => q.id === 'bank-v1-KE-4-1')), '상황');
   assert.equal(profile(BANK.find(q => q.id === 'bank-v1-KE-3-0')), '소개');
   assert.equal(profile(BANK.find(q => q.id === 'bank-v1-7C-1-1')), '의견');
-  assert.equal(new Set(BANK.map(q => guideFor({questionId:q.id}).example)).size,63);
+  assert.equal(new Set(BANK.map(q => guideFor({questionId:q.id}).example)).size,BANK.length);
   assert.equal(new Set(BANK.map(profile)).size,7);
   assert.equal(new Set(cases.map(c => c.bank.split('-')[0])).size, 6);
 });
