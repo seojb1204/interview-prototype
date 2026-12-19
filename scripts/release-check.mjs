@@ -17,11 +17,14 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 const textFiles = ['index.html','app.js','style.css','practice-ui.js','speech-analysis.js','video-capture.js'];
 const fixed = [...textFiles,'models/selfie_segmenter.tflite'];
 const integrated = ['navigation.js','admin.js','records.js','review.js','setup.js','ui.js','chunk-queue.js','input-meter.js'];
+const cameraFile = 'camera-review.js';
 const route = name => name === 'index.html' ? '/' : '/' + name;
-const paths = new Set(['/healthz','/api/status', ...fixed.map(route), ...integrated.map(route), '/vendor/vision_bundle.mjs']);
+const paths = new Set(['/healthz','/api/status', ...fixed.map(route), ...integrated.map(route), route(cameraFile), '/vendor/vision_bundle.mjs']);
+
+export const publicFileAllowed = path => paths.has(path);
 
 function readPublic(path) {
-  if (!paths.has(path)) throw Error('Unexpected public path');
+  if (!publicFileAllowed(path)) throw Error('Unexpected public path');
   return new Promise((ok,fail) => {
     const request = get(origin + path, {
       headers: {'Accept-Encoding':'identity','Cache-Control':'no-cache'},
@@ -74,8 +77,8 @@ export async function checkRelease(sha, read, model) {
   const portal = git('ls-tree','--name-only',sha,'--','dongseol.mjs').toString().trim() === 'dongseol.mjs';
   const expected = (portal ? fixed.concat(integrated) : fixed).map(file => [file,base('public/' + file)]);
   const vendor = 'node_modules/@mediapipe/tasks-vision';
-  const camera=Boolean(git('ls-tree','--name-only',sha,'--','public/camera-review.js').length);
-  if (camera) expected.push(['camera-review.js',base('public/camera-review.js')]);
+  const camera=Boolean(git('ls-tree','--name-only',sha,'--','public/'+cameraFile).length);
+  if (camera) expected.push([cameraFile,base('public/'+cameraFile)]);
   const lock = JSON.parse(base('package-lock.json')).packages[vendor];
   const installed = JSON.parse(readFileSync(resolve(root,'node_modules/.package-lock.json'))).packages[vendor];
   if (!lock?.integrity || lock.integrity !== installed?.integrity) throw Error('Check local npm ci against the target lockfile');

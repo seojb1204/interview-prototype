@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fileMatch, statusContract, checkRelease } from '../scripts/release-check.mjs';
+import { fileMatch, statusContract, checkRelease, publicFileAllowed } from '../scripts/release-check.mjs';
 import { Store } from '../domain.mjs';
+
+test('release verifier accepts the local camera UI but no recording, private API or runtime path',()=>{
+  assert.ok(publicFileAllowed('/camera-review.js'));
+  for (const path of ['/api/interviews','/api/interviews/i/camera','/api/interviews/i/video/t',
+    '/vision-runtime/libmediapipe.so','/camera-review.js?x','//remote.example/']) {
+    assert.equal(publicFileAllowed(path),false);
+  }
+});
 
 test('공개 응답 비교는 줄바꿈, 실제 변경, 이진 변경을 구분한다', () => {
   const lf = Buffer.from('연습\n');
