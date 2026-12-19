@@ -98,7 +98,7 @@ try{
   await s.click('면접 시작하기');
   await s.page.locator('#prepare-seconds').fill('0');
   await s.page.locator('#answer-seconds').fill('90');
-  for (const name of ['sharingNotice','recordVideo','saveAudio']) await s.page.locator('input[name='+name+']').check();
+  for (const name of ['recordVideo','saveAudio']) await s.page.locator('input[name='+name+']').check();
   await s.click('면접 시작하기 →');
   await s.page.locator('#practice-clock').waitFor();
   const id=s.page.url().split('/').at(-1);

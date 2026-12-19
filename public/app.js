@@ -20,6 +20,7 @@ const path = (action = '') => '/api/interviews/' + encodeURIComponent(current.id
 
 async function api(url, data, mime) {
   const csrf = me?.csrf;
+  if (/\/(voice|video)-finish$/.test(url) && data) data={...data,waitForMedia:true};
   let response;
   try {
     response = await fetch(url, {
@@ -41,6 +42,10 @@ async function api(url, data, mime) {
     const message = response.status === 401 ? '로그인 시간이 만료되었습니다. 다시 로그인하세요.' :
       value?.error || (response.status === 413 ? '파일이 너무 큽니다.' : '요청을 완료하지 못했습니다. 잠시 후 다시 시도하세요.');
     throw Object.assign(Error(message), { status:response.status });
+  }
+  if (response.status===202 && value.mediaTicket) {
+    // Poll only the ticket. Never resend the recording for recognition.
+    return api(url, {mediaTicket:value.mediaTicket});
   }
   return value;
 }
@@ -117,7 +122,7 @@ function consentView() {
   shell(`<div class="eyebrow">나의 기록</div>
     <h1>교수자 열람 ${allNew ? '범위' : '동의'}</h1>
     ${allNew ? `<section class="card"><h2>새로 시작하는 면접</h2>
-      <p>면접 시작 화면에서 확인한 대로 모든 교수자와 관리자가 답변과 평가, 보관한 음성·영상을 열람할 수 있어요. 다른 학생에게는 공개되지 않습니다.</p>
+      <p>모든 교수자와 관리자가 답변과 평가, 보관한 음성·영상을 열람할 수 있어요. 다른 학생에게는 공개되지 않습니다.</p>
       <p>과거 기록에는 기존 담당 교수자 배정과 동의 범위가 유지됩니다.</p></section>` : ''}
     <section class="card">
       <h2>${allNew ? '기존 ' : ''}담당 교수자 동의</h2>
@@ -319,7 +324,7 @@ function activeQuestion(i, turn) {
   const number = roots.findIndex(t => t.id === root) + 1;
   const extra = i.turns.filter(t => t.parent === root).findIndex(t => t.id === turn.id) + 1;
   const source = turn.materialLabel || sourceLabel(turn.source);
-  const header = `<div class="question-head">
+  const header = `<div class="question-head" ${owns() && timed && i.settings.practice.video && !turn.clock ? 'hidden' : ''}>
     <div class="row">
       <span class="badge">원질문 ${number} / ${roots.length}${extra ? ' · 추가 질문 ' + extra : ''}</span>
       ${btn('질문 듣기 ▷','speak','quiet')}

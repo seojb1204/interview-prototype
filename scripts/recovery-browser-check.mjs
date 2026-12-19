@@ -60,7 +60,6 @@ async function settings({ prep=0,seconds=90,video=true,review=true,saveAudio=tru
   if (video) await page.locator('[name=recordVideo]').check();
   if (review) await page.locator('[name=reviewTranscript]').check();
   if (saveAudio) await page.locator('[name=saveAudio]').check();
-  await page.locator('[name=sharingNotice]').check();
 }
 async function record(ms=1600) {
   await s.click('녹음 시작');

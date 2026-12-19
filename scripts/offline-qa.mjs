@@ -22,7 +22,7 @@ const tests = readdirSync('tests').filter(name => name.endsWith('.test.mjs')).ma
 const stages = [
   ['syntax','scripts/check.mjs'],['unit','--test',...tests],
   ['evaluation','scripts/evaluation-check.mjs'],['speech','scripts/speech-check.mjs'],
-  ['containers','scripts/video-check.mjs'],
+  ['containers','scripts/video-check.mjs'],['classroom','scripts/classroom-check.mjs','--browser'],
   ['login','scripts/login-browser-check.mjs'],['portal','scripts/portal-browser-check.mjs'],
   ['bank','scripts/browser-check.mjs'],['application','scripts/application-browser-check.mjs'],
   ['practice','scripts/practice-browser-check.mjs'],['roles','scripts/roles-browser-check.mjs'],

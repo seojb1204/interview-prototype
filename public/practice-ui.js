@@ -49,11 +49,12 @@ export class PracticeUI {
     const i = this.h.get(), turn = next(i);
     const review = turn.voice?.status === 'review';
     const available = this.h.voiceAvailable() && navigator.mediaDevices?.getUserMedia && window.MediaRecorder;
-    const camera = available && i.settings.practice.video;
+    const camera = available && i.settings.practice.video && !turn.omitVideo;
     return `<div class="timed">
       <div class="timer-row">
         <span id="practice-clock" role="timer">시간 확인 중</span>
         <span class="small" id="phase" role="status"></span>
+        ${btn('영상 없이 시작','timer-audio','soft','hidden')}
         ${btn('시간 다시 확인','timer-retry','soft','hidden')}
       </div>
       <div id="practice-status" role="status" aria-live="polite"></div>
@@ -101,6 +102,8 @@ export class PracticeUI {
 
   unmount() {
     clearInterval(this.timer);
+    clearTimeout(this.capacityRetry);
+    this.waitingForCamera = false;
     this.generation++;
     this.mounted = false;
     this.clock = null;
@@ -162,15 +165,16 @@ export class PracticeUI {
       next(this.h.get())?.id === this.turn && this.h.get().status === 'active';
   }
 
-  async synchronize() {
+  async synchronize(withoutVideo = false) {
     const generation = this.generation;
     if (!this.isCurrent(generation) || this.syncing) return;
+    clearTimeout(this.capacityRetry);
     this.timerError = null;
     this.syncing = true;
     this.updateButtons();
     try {
       const start = performance.now();
-      const response = await this.h.api(base(this.interview) + '/prepare',{ turnId:this.turn });
+      const response = await this.h.api(base(this.interview) + '/prepare',{ turnId:this.turn, withoutVideo:withoutVideo===true });
       if (!this.isCurrent(generation)) return;
       const turn = next(response.interview);
       if (!turn || turn.id !== this.turn || !turn.clock) throw Error('질문이 변경되었습니다. 상태를 확인해 주세요.');
@@ -185,6 +189,9 @@ export class PracticeUI {
         return this.h.render();
       }
       this.h.set(response.interview);
+      this.waitingForCamera=false;
+      if ($('.question-head')) $('.question-head').hidden=false;
+      if (turn.omitVideo && $('#skip-camera')) return this.h.render();
       this.clock = turn.clock;
       this.receivedAt = performance.now();
       this.serverNow = response.serverNow;
@@ -197,6 +204,13 @@ export class PracticeUI {
       }
     } catch (error) {
       if (!this.isCurrent(generation)) return;
+      if (error.status===429 && !this.clock) {
+        this.waitingForCamera=true;
+        $('#practice-clock').textContent='녹화 대기 중';
+        this.message(error.message);
+        this.capacityRetry=setTimeout(()=>{ if(this.isCurrent(generation)) void this.synchronize(); },2500);
+        return;
+      }
       this.timerError = 'prepare';
       this.message(error.message);
       if (error.status === 409) this.changedElsewhere = true;
@@ -303,7 +317,8 @@ export class PracticeUI {
     const field = $('#answer-text');
     if (field.disabled === available) field.disabled = !available;
     for (const name of ['answer','skip','save']) display(name,true,available);
-    display('speak',true,idle && this.remaining() > 0);
+    display('speak',true,idle && !!this.clock && this.remaining() > 0);
+    display('timer-audio',this.waitingForCamera,!this.syncing);
     display('timer-retry',this.timerError,!this.syncing && !this.expiring);
     display('timer-refresh',p?.remote || this.changedElsewhere);
     display('voice-start',idle && !this.starting,available && !this.checking);
@@ -319,6 +334,7 @@ export class PracticeUI {
     if (retry.textContent !== label) retry.textContent = label;
     const camera = $('#camera-panel');
     if (camera) {
+      $('#skip-camera').closest('label').hidden = this.waitingForCamera;
       const editable = idle && !this.checking && this.remaining() > 0;
       for (const selector of ['#background-mode','#camera-quality','#skip-camera']) {
         const input = $(selector);
@@ -477,7 +493,7 @@ export class PracticeUI {
       const warning = hasVideo ? '새 녹음을 전송하면 이 질문의 이전 영상이 삭제됩니다. ' : '';
       if (!confirm(warning + '인식이 끝나면 현재 초안을 새 인식문으로 바꿉니다. 녹음을 시작할까요?')) return;
     }
-    const useVideo = i.settings.practice.video && !$('#skip-camera').checked;
+    const useVideo = i.settings.practice.video && !next(i).omitVideo && !$('#skip-camera').checked;
     this.invalidStart = false;
     this.starting = true;
     this.updateButtons();
@@ -686,6 +702,7 @@ export class PracticeUI {
 
   async action(name) {
     if (!this.mounted) return;
+    if (name === 'timer-audio' && this.waitingForCamera) return this.synchronize(true);
     if (name === 'timer-retry') return this.retryTimer();
     if (name === 'timer-refresh') {
       if ($('#answer-text')?.value.trim() !== next(this.h.get())?.draft &&

@@ -46,7 +46,7 @@ async function cameraAndOffline() {
   await s.click('면접 시작하기');
   await page.locator('#prepare-seconds').fill('0');
   await page.locator('#answer-seconds').fill('120');
-  for (const name of ['sharingNotice','recordVideo','reviewTranscript']) {
+  for (const name of ['recordVideo','reviewTranscript']) {
     await page.locator('input[name='+name+']').check();
   }
   await s.click('면접 시작하기 →');
@@ -192,7 +192,6 @@ async function clock() {
   await s.click('면접 시작하기');
   await page.locator('#prepare-seconds').fill('0');
   await page.locator('#answer-seconds').fill('10');
-  await page.locator('[name=sharingNotice]').check();
   await s.click('면접 시작하기 →');
   await showText(page);
   await answer(page).fill('절전 직전의 초안입니다.');

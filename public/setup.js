@@ -97,9 +97,7 @@ export function showSetup(status, me, questions, repeat, stopCheck) {
           ${status.mediaEnabled ? `<label class="choice"><input type="checkbox" name="recordVideo">
             <span>카메라 영상 녹화·보관<small>영상에 음성도 포함됩니다. 저장한 영상은 직접 재생·삭제할 수 있어요.</small></span></label>` : ''}
         </div>
-        ${status.professorScope === 'all-new' ? `<label class="choice sharing"><input type="checkbox" name="sharingNotice" required>
-          <span><strong>새 면접의 답변·평가·보관 음성·영상이 모든 교수자와 관리자에게 공개됨을 확인했습니다.</strong>
-          <small>과거 기록은 기존 공개 범위를 유지합니다. 학생끼리는 공개되지 않습니다.</small></span></label>` :
+        ${status.professorScope === 'all-new' ? `<p class="small">모든 교수자와 관리자가 이 면접의 답변·평가와 보관한 음성·영상을 볼 수 있어요. 다른 학생에게는 공개되지 않아요.</p>` :
           `<p class="small">${me.link?.consent ? '현재 담당 교수자에게 공유됩니다.' : '현재 담당 교수자에게 공유되지 않습니다.'}
             관리자는 전체 기록을 열람할 수 있습니다.</p>`}
         ${status.ai.voice === 'disconnected' ? '<p class="notice">음성 인식이 연결되지 않았습니다. 지금은 글로 답변할 수 있어요.</p>' : ''}
@@ -170,7 +168,7 @@ export function startOptions(repeat) {
   form.dataset.requestId ||= crypto.randomUUID();
   return {
     ...selection, requestId:form.dataset.requestId, mode:f.get('mode'),
-    saveAudio:f.has('saveAudio'), sharingNoticeAccepted:f.has('sharingNotice'),
+    saveAudio:f.has('saveAudio'),
     practice:{ prepareSeconds:Number(f.get('prepareSeconds')), answerSeconds:Number(f.get('answerSeconds')),
       reviewTranscript:f.has('reviewTranscript'), video:f.has('recordVideo') }
   };

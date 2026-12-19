@@ -9,9 +9,15 @@ export function configurePractice(i,b){
   i.settings.practice={version:1,prepareSeconds,answerSeconds,reviewTranscript,video};
 }
 export function currentTurn(i,id){const t=i.turns.find(t=>t.id===id);requireThat(i.status==='active'&&t&&!t.answer&&i.turns.find(t=>!t.answer)?.id===id,409,'현재 질문만 처리할 수 있습니다.');return t;}
-export function prepareTurn(store,actor,id,turnId,time=Date.now()){
+export function prepareTurn(store,actor,id,turnId,time=Date.now(),videos=null,withoutVideo=false){
   const i=store.own(actor,id),t=currentTurn(i,turnId),s=i.settings.practice;
-  if(s&&!t.clock){t.clock={preparedAt:time,answerAt:time+s.prepareSeconds*1000,deadline:time+(s.prepareSeconds+s.answerSeconds)*1000};store.save(i);}return i;
+  if(s&&!t.clock){
+    if (s.video && withoutVideo) t.omitVideo=true;
+    videos?.reserve(i,t,time);
+    t.clock={preparedAt:time,answerAt:time+s.prepareSeconds*1000,deadline:time+(s.prepareSeconds+s.answerSeconds)*1000};
+    store.save(i);
+  }
+  return i;
 }
 export function writable(t,time=Date.now()){
   if(!t.clock)return;

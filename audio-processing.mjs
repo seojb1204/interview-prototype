@@ -53,7 +53,8 @@ function wavHeader(bytes, length) {
 export async function normalizeAudio(input, maxSeconds, ffmpeg) {
   requireThat(Number.isFinite(maxSeconds) && maxSeconds > 0 && maxSeconds <= 610, 400, '녹음 허용 시간을 확인하세요.');
   const parts = Array.isArray(input) ? input : [input];
-  const header = Buffer.concat(parts.slice(0,12), 12);
+  const staged = typeof input?.file === 'string' && Buffer.isBuffer(input.header);
+  const header = staged ? input.header : Buffer.concat(parts.slice(0,12), 12);
   const format = header.readUInt32BE(0) === 0x1a45dfa3 ? 'matroska'
     : header.toString('ascii',0,4) === 'OggS' ? 'ogg'
     : header.toString('ascii',0,4) === 'RIFF' ? 'wav'
@@ -62,9 +63,9 @@ export async function normalizeAudio(input, maxSeconds, ffmpeg) {
   const maxSamples = Math.floor(rate * maxSeconds);
   requireThat(maxSamples > 0, 422, '분석할 녹음이 없습니다.');
   const output = Buffer.allocUnsafe(44 + maxSamples * 2);
-  let dir, file, written = 0;
+  let dir, file = staged ? input.file : null, written = 0;
   try {
-    if (format === 'mov') {
+    if (!file && format === 'mov') {
       const mp4 = parts.length === 1 ? parts[0] : Buffer.concat(parts);
       // Older non-fragmented MP4 may put its index after media, requiring
       // backward seeks. Keep the fallback isolated and remove it on all exits.

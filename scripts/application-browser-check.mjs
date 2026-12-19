@@ -43,7 +43,6 @@ async function verify(app,browser) {
   await company.selectOption('ZE');
   assert.equal(await total.innerText(),'원질문 1개 · 최대 1분 30초');
   await s.screenshot('application-setup-390');
-  await page.locator('input[name=sharingNotice]').check();
   await s.click('면접 시작하기 →');
   await s.wait('.question');
   assert.match(await page.locator('.question-head').innerText(),/2026 3차 · 서류 기출 기반/);

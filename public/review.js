@@ -146,8 +146,8 @@ export function coachingFor(f, rubric) {
   if (f.conflicts?.length) return {issue:'아래 두 문장에서 판단 기준이 달라집니다. 어떤 조건에서 선택이 달라지는지 불분명합니다.',
     action:'같은 상황이라면 한 가지 기준을 선택하세요. 상황이 다르다면 각각의 조건을 먼저 밝혀 주세요.'};
   const checks = f.criteria || [];
-  if (checks.length === 16 && new Set(checks.map(c=>JSON.stringify([c.sourceTurnId,c.quote]))).size === 1) {
-    return {review:true,issue:'모든 항목이 한 인용문에 연결됐습니다. 이 점수는 근거 확인이 필요합니다.',
+  if (f.reviewRequired) {
+    return {review:true,issue:'같은 인용문이 네 영역에 반복돼 점수를 보류했습니다.',
       action:'영역별 근거를 펼쳐, 이 문장이 각 항목을 실제로 설명하는지 확인하세요.'};
   }
   if (!f.criteria && !f.nextCheck && f.score < 100 && rubric && f.scores && f.improvement) {
@@ -188,7 +188,7 @@ function rubricDetails(f, members, rubric) {
     </div>
     ${feedback.strength ? `<h5>잘한 점</h5><p class="preserve">${esc(feedback.strength)}</p>` : ''}
     <details class="rubric">
-      <summary>영역별 점수${f.criteria ? '와 근거' : ''} 보기</summary>
+      <summary>${feedback.review ? '영역별 근거 확인' : f.criteria ? '영역별 점수와 근거 보기' : '영역별 점수 보기'}</summary>
 
       ${dimension.map((name,n) => {
         const items = f.criteria?.filter(c => c.code.startsWith(category[n])) || [];
@@ -199,7 +199,7 @@ function rubricDetails(f, members, rubric) {
           excerpts.get(key).labels.push(item.label);
         }
         return `<div class="criterion"><div class="row"><strong>${name}</strong>
-          <span>${esc(f.scores[n])} / ${esc(rubric[n])}</span></div>
+          ${feedback.review ? '' : `<span>${esc(f.scores[n])} / ${esc(rubric[n])}</span>`}</div>
           ${[...excerpts.values()].map(c => `<div><span>${esc(c.labels.join(' · '))}</span>${evidence(c)}</div>`).join('')}</div>`;
       }).join('')}
     </details>`;
@@ -226,9 +226,9 @@ export function showReview(i, user, status) {
     <span>${date(i.createdAt)} · ${esc(practiceName(status, i.settings))} · ${modeName(i.mode)}</span></div>
     <h1>${staff ? esc(i.studentName) + ' · 면접 결과' : '오늘의 연습을 돌아보세요.'}</h1>
     ${r.mock ? '<div class="notice">모의 결과 · 실제 AI 평가가 아닙니다. 이 점수로 답변의 수준을 판단하지 마세요.</div>' : ''}
-    ${flagged.length ? `<div class="notice">${flagged.join(', ')}번 문항은 한 인용문으로 모든 항목에 점수가 부여됐습니다. 영역별 근거를 확인하세요.</div>` : ''}
+    ${flagged.length ? `<div class="notice">${flagged.join(', ')}번 문항의 AI 평가와 전체 내용 점수를 보류했습니다. 영역별 근거를 확인하세요.</div>` : ''}
     <section class="card overview">
-      <div><h2>내용 점수</h2><div class="score">${esc(r.score)}<small> / 100</small></div>
+      <div><h2>내용 점수</h2>${flagged.length ? '<h2 class="review-pending">검토 필요</h2>' : `<div class="score">${esc(r.score)}<small> / 100</small></div>`}
         <small>${grouped ? '꼬리답변을 합친 원질문별 평균' : '추가 질문을 포함한 문항별 평균'} · 미답변 0점</small></div>
       <div><h2>${heading}</h2><p class="preserve">${esc(r.summary)}</p>
         <div class="actions">${retry(focus, (focus.n + 1) + '번부터 다시 연습')}
@@ -244,12 +244,12 @@ export function showReview(i, user, status) {
       ${newRubric ? '<p>영역별로 확인된 항목 하나당 배점의 ¼을 반영합니다.</p>' : ''}
     </details>
     <section class="question-index"><h2>질문별 피드백</h2>
-      <div class="actions">${rows.map(({ f,n }) => btn(`${n+1}번 <strong>${f.status === 'answered' ? esc(f.score) + '점' : itemLabel(f)}</strong>`,
+      <div class="actions">${rows.map(({ f,n }) => btn(`${n+1}번 <strong>${f.reviewRequired ? '검토 필요' : f.status === 'answered' ? esc(f.score) + '점' : itemLabel(f)}</strong>`,
         'jump',f.status === 'answered' ? '' : 'inactive',dataId('question-' + n))).join('')}</div>
     </section>
     ${rows.map(({ t,n,f,tails }) => `<article class="card review-question" id="question-${n}">
       <div class="row"><span class="badge">${n+1}. ${t.parent ? '추가 질문' : '원질문'} · ${itemLabel(f)}</span>
-        <strong>${esc(f.score)}<small> / 100</small></strong></div>
+        <strong>${f.reviewRequired ? '검토 필요' : `${esc(f.score)}<small> / 100</small>`}</strong></div>
       ${t.materialLabel ? `<small>${esc(t.materialLabel)}</small>` : ''}
       <h3>${esc(t.question)}</h3>
       ${f.intent ? `<p class="small"><strong>질문의 핵심</strong> · ${esc(f.intent)}</p>` : ''}

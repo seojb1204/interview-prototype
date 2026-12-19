@@ -5,6 +5,7 @@ import { groundedInstructions, groundedSchema, groundedInput, compileGrounded, v
 import { profileFor } from './rubric.mjs';
 import { grouped, evaluationTurns, TYPE_INSTRUCTIONS } from './evaluation.mjs';
 import { FOLLOWUP_CANDIDATES } from './question-bank.mjs';
+import { reviewScores } from './score-review.mjs';
 import { applicationGuide } from './application-questions.mjs';
 
 const object = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
@@ -39,7 +40,7 @@ export function validateEvaluation(result, interview) {
     item.score=item.scores.reduce((a,b)=>a+b,0);
   }
   if (!result.mock && interview.settings.rubricVersion === EVIDENCE_VERSION) validateGrounding(result, interview);
-  return {...result,score:Math.round(result.items.reduce((s,i)=>s+i.score,0)/result.items.length),unit:grouped(interview)?'root-group':'turn',rubricVersion:interview.settings.rubricVersion,inputVersion:interview.revision};
+  return reviewScores({...result,score:Math.round(result.items.reduce((s,i)=>s+i.score,0)/result.items.length),unit:grouped(interview)?'root-group':'turn',rubricVersion:interview.settings.rubricVersion,inputVersion:interview.revision});
 }
 // Guard older free-text results without modifying existing saved interviews.
 // New airline evaluations never display free-form model text.

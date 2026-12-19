@@ -63,7 +63,6 @@ try {
   await s.click('면접 시작하기');
   await page.locator('#prepare-seconds').fill('0');
   await page.locator('#answer-seconds').fill('600');
-  await page.locator('input[name=sharingNotice]').check();
   await page.locator('input[name=recordVideo]').check();
   await s.click('면접 시작하기 →');
   await s.wait('#practice-clock');

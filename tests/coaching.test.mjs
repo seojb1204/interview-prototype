@@ -39,7 +39,11 @@ test('미답변, 무관, 모순, 원론적인 답변에 칭찬 대신 구체적�
 });
 
 test('모델이 원론적인 한 문장에 모든 항목을 잘못 부여하면 근거 재검토를 표시한다',()=>{
-  const {feedback:f}=feedback('vague',true);
+  const {item,feedback:f}=feedback('vague',true);
+  assert.equal(item.score,null);
+  assert.deepEqual(item.scores,[null,null,null,null]);
+  assert.equal(item.reviewRequired,true);
+  assert.equal(item.strength,'');
   assert.equal(f.review,true);
   assert.ok(!f.strength);
   assert.ok(!coachingFor({status:'unrelated',strength:'무조건 칭찬'}).strength);

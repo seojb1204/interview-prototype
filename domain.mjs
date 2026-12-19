@@ -1,3 +1,4 @@
+import { reviewScores } from './score-review.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, randomInt } from 'node:crypto';
 import { POLICY, BANK_POLICY, EXAMPLES } from './policy.mjs';
@@ -11,10 +12,11 @@ export function str(v, max = 12000) { requireThat(typeof v === 'string' && v.len
 // One small projection per interview. Keep answers, feedback text, drafts,
 // transcripts and storage keys out of list queries. Authorization is never cached.
 function summarize(i) {
+  const result = reviewScores(i.result);
   const roots = i.turns.filter(t => !t.parent);
   return {
     id: i.id, owner: i.owner, studentName: i.studentName, createdAt: i.createdAt,
-    mode: i.mode, status: i.status, hidden: Boolean(i.hidden), score: i.result?.score,
+    mode: i.mode, status: i.status, hidden: Boolean(i.hidden), score: result?.score, ...(result?.reviewRequired ? {reviewRequired:true} : {}),
     mock: i.result?.mock, airline: i.settings.airline, questionStyle: i.settings.questionStyle,
     rootCount: roots.length, answeredCount: roots.filter(t => t.answer?.text).length,
     submittedCount: roots.filter(t => t.answer).length,
@@ -222,7 +224,7 @@ export class Store {
       aiProcessing:'automatic-v1',professor:l?.consent?l.professor:null,consentEpoch:l?.consent?l.epoch:null,
       settings:bankMode?{...BANK_POLICY,airline:b.airline,questionStyle:b.questionStyle,questionCount:qs.length,bankVersion:BANK_VERSION}:{...POLICY},status:'active',hidden:false,revision:0,turns:qs.map(q=>({id:randomUUID(),questionId:q.id,question:q.text,source:q.source,example:Boolean(q.example),category:q.category,metadata:q.metadata,parent:null,answer:null,draft:'',draftVersion:0})),feedback:[],result:null};
     configurePractice(i,b);
-    if(this.professorScope==='all-new'){requireThat(b.sharingNoticeAccepted===true,400,'전체 교수자 열람 범위를 확인해 주세요.');i.visibility='all-professors-v1';i.sharingNoticeAt=now();}
+    if(this.professorScope==='all-new') i.visibility='all-professors-v1';
     return this.save(i);
   }
   draft(actor,id,b) {

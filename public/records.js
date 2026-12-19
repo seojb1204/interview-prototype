@@ -6,7 +6,7 @@ const withFeedback = r => r.feedbackCount > 0;
 const badge = (text, cls = '') => `<span class="badge ${cls}">${text}</span>`;
 const filters = {
   all: () => true, completed, ongoing:r => !completed(r), pending, mine:r => r.myFeedback,
-  feedback:withFeedback, video:r => r.videoCount > 0
+  feedback:withFeedback, review:r => r.reviewRequired, video:r => r.videoCount > 0
 };
 const normalize = value => value.toLocaleLowerCase('ko-KR').normalize('NFC').replace(/[\s·]+/g, '');
 const pageSize = 12;
@@ -44,11 +44,12 @@ function list(rows, user, status, filtered = false) {
           ${r.feedbackCount ? badge('피드백 ' + r.feedbackCount + '개') : ''}
           ${r.videoCount ? badge('영상 ' + r.videoCount + '개','plain') : ''}
           ${r.hidden ? badge('학생 목록 숨김','plain') : ''}
+          ${r.reviewRequired ? badge('AI 평가 검토 필요','warn') : ''}
           ${r.mock ? badge('모의 결과','warn') : ''}
         </div>
       </div>
       <div class="record-actions">
-        ${r.score !== undefined ? `<strong class="row-score">${esc(r.score)}<small>점</small></strong>` : ''}
+        ${Number.isFinite(r.score) ? `<strong class="row-score">${esc(r.score)}<small>점</small></strong>` : ''}
         ${btn(done ? '결과 보기' : student ? '이어하기' : '기록 열기', 'open', done ? '' : 'soft', dataId(r.id))}
         ${student ? btn('숨기기', 'hide', 'quiet', dataId(r.id)) : ''}
       </div></article>`;
@@ -115,7 +116,7 @@ export function showRecords(records, user, status, f) {
   const categories = [
     ['all','전체'], ['completed','완료'], ['ongoing','진행·대기 중'],
     ...(student ? [['feedback','피드백 받음']] : [['pending','내 피드백 미작성'],['mine','내 피드백 작성함']]),
-    ['video','영상 있음']
+    ['review','AI 평가 검토 필요'], ['video','영상 있음']
   ];
   if (!categories.some(([key]) => key === f.category)) f.category = 'all';
   const name = records.find(r => r.owner === f.owner)?.studentName;

@@ -3,6 +3,7 @@ import { mkdir, appendFile, unlink, stat, readdir, truncate } from 'node:fs/prom
 import path from 'node:path';
 import { requireThat } from './domain.mjs';
 import { currentTurn, pendingVoice } from './practice.mjs';
+import { MediaQueue } from './media-queue.mjs';
 import { prepareVideo } from './video-processing.mjs';
 
 const MiB = 1024 * 1024;
@@ -11,13 +12,37 @@ const removeFile = file => unlink(file).catch(e => { if (e.code !== 'ENOENT') th
 const active = (t, attempt) => attempt && t?.voice?.id === attempt && pendingVoice(t) && !t.answer;
 
 export class VideoUploads {
-  constructor(store, objects, temp, ffmpeg) {
+  constructor(store, objects, temp, ffmpeg, queue = new MediaQueue(), capacity = 20) {
+    this.queue = queue;
+    this.capacity = capacity;
+    this.leases = new Map();
     this.store = store;
     this.objects = objects;
     this.temp = path.resolve(temp);
     this.ffmpeg = ffmpeg;
     this.uploads = new Map();
     this.clearing = new Set();
+  }
+
+  // A lease is per question (including retakes), never per browser request.
+  // No clock has been started when a full room declines this reservation.
+  reserve(i,t,now=Date.now()) {
+    if (!i.settings.practice?.video || t.omitVideo || this.leases.has(t.id)) return;
+    const busy = new Set([...this.uploads.values()].map(u=>u.turn));
+    for (const [key,lease] of this.leases) {
+      if (busy.has(key)) continue;
+      const saved = this.store.get(lease.interview);
+      if (lease.until <= now || saved.status!=='active' ||
+          !saved.turns.some(turn=>turn.id===key && !turn.answer)) this.leases.delete(key);
+    }
+    const occupied = new Map([...this.leases].map(([key,l])=>[key,l.owner]));
+    for (const u of this.uploads.values()) occupied.set(u.turn,u.owner);
+    const own = [...occupied.values()].filter(id=>id===i.owner).length;
+    requireThat(own < 2,429,'진행 중인 다른 녹화가 있습니다. 다른 창의 면접을 마치거나 영상 없이 진행하세요.');
+    requireThat(occupied.size < this.capacity,429,'녹화 자리가 나면 자동으로 시작합니다. 준비·답변 시간은 아직 시작되지 않았어요.');
+    const practice=i.settings.practice;
+    const deadline=t.clock?.deadline ?? now+(practice.prepareSeconds+practice.answerSeconds)*1000;
+    this.leases.set(t.id,{interview:i.id,owner:i.owner,until:deadline+120000});
   }
 
   sweep() {
@@ -58,15 +83,15 @@ export class VideoUploads {
     // cannot create two temporary files for one recording attempt.
     const i = this.store.own(actor, id), t = currentTurn(i, b.turnId);
     requireThat(!this.clearing.has(b.attemptId) &&
-      i.settings.practice?.video && active(t, b.attemptId) && !t.voice.processing &&
+      i.settings.practice?.video && !t.omitVideo && active(t, b.attemptId) && !t.voice.processing &&
       t.video?.attemptId !== b.attemptId, 409, '현재 녹화 시도를 확인하세요.');
     const existing = [...this.uploads.values()].find(u => u.interview === id && u.attempt === b.attemptId);
     if (existing) {
       requireThat(existing.mime === mime && existing.background === b.background, 409, '녹화 설정이 변경되었습니다.');
       return { uploadId: existing.id };
     }
-    requireThat([...this.uploads.values()].filter(u => u.owner === actor.id).length < 2 &&
-      this.uploads.size < 10, 429, '미완료 영상 업로드를 마치거나 취소한 뒤 다시 시작하세요.');
+    this.reserve(i,t);
+    requireThat(this.uploads.size < this.capacity,429,'다른 영상을 저장 중입니다. 잠시 후 다시 시도하세요.');
     const key = randomUUID();
     this.uploads.set(key, {
       id: key, owner: actor.id, interview: id, turn: b.turnId, attempt: b.attemptId,
@@ -125,7 +150,10 @@ export class VideoUploads {
     if (u.saving) return u.saving;
     u.sealed = true;
     u.at = Date.now();
-    u.saving = this.save(actor, id, u, t, b.duration);
+    u.saving = this.queue.run(() => {
+      requireThat(!u.cancelled && !this.clearing.has(u.attempt),409,'폐기된 녹화입니다.');
+      return this.save(actor, id, u, t, b.duration);
+    });
     try { return await u.saving; } finally { u.saving = null; }
   }
 

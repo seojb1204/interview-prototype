@@ -108,7 +108,9 @@ test('수기 표시한 근거의 5회 재생과 답변 쌍 검증, 응답 순서
 test('같은 원문 속 실제 문장을 엉뚱한 항목에 붙인 경우 점수가 동일해도 별도 표시한다',() => {
   const runs = Array.from({length:2},() => batches().map(({rows,interview}) => mock(rows,interview)));
   const observations = runs[1][0].items[0].observations;
-  observations[0].quote = observations[1].quote;
+  // Move just one check. Collapsing all 16 onto one span now withholds the grade.
+  observations[0].checks = observations[0].checks.filter(c => c !== 'E2');
+  observations[1].checks.push('E2');
   const report = evaluateCorpus(runs);
   assert.deepEqual(report.failures,[]);
   assert.equal(report.correspondence.review.length,1);

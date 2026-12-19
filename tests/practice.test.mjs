@@ -4,7 +4,7 @@ import {Store} from '../domain.mjs';
 import {prepareTurn,beginVoice,expireTurn,discardVoice} from '../practice.mjs';
 import {VoiceSessions} from '../voice.mjs';
 
-test('두 건이 인식 중이어도 세 번째 제출은 완전한 녹음만 재접속 후 복구한다', async t => {
+test('두 건이 인식 중이면 세 번째 완전한 녹음만 기다린 뒤 한 번 인식한다', async t => {
   const store = new Store(':memory:');
   t.after(() => store.db.close());
   const gate = Promise.withResolvers();
@@ -29,10 +29,11 @@ test('두 건이 인식 중이어도 세 번째 제출은 완전한 녹음만 �
   try {
     await assert.rejects(voice.finish(user,id,{...input,parts:2}),e => e.status === 409);
     assert.equal(voice.progress(user,id,input).retryable,false);
-    await assert.rejects(voice.finish(user,id,input),e => e.status === 503);
+    busy.push(voice.finish(user,id,input));
+    busy.push(voice.finish(user,id,input));
     const state = voice.progress(user,id,input);
-    assert.equal(state.retryable,true);
-    assert.equal(state.processing,false);
+    assert.equal(state.retryable,false);
+    assert.equal(state.processing,true);
     assert.equal(state.accepted,1);
     assert.equal(calls,2);
     assert.throws(() => voice.receive(user,id,input.turnId,input.attemptId,1,

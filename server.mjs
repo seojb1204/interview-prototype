@@ -10,6 +10,8 @@ import { Store, Fault, requireThat, csvPreview, str } from './domain.mjs';
 import { createProvider, Jobs } from './provider.mjs';
 import { modelSchedule } from './model-policy.mjs';
 import { POLICY } from './policy.mjs';
+import { MediaQueue, MediaReplies } from './media-queue.mjs';
+import { reviewScores } from './score-review.mjs';
 import { AIRLINES, BANK_OPTIONS, BANK_VERSION } from './question-bank.mjs';
 import { verifyGoogleToken, googleJson } from './google-auth.mjs';
 import {prepareTurn,beginVoice,canDiscardVoice,discardVoice,expireTurn,writable} from './practice.mjs';
@@ -31,6 +33,7 @@ function materialLabel(turn) {
 function send(res,status,data,headers={}) {
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});
   res.end(JSON.stringify(data,(key,value) => {
+    if (key === 'result' && value) return reviewScores(value);
     // Serve video through the authorized interview route. Private object keys
     // and upload/attempt handles are not playback links for reviewers.
     if (key === 'video' && value?.key) {
@@ -109,7 +112,8 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
   if(filename!==':memory:')await mkdir(path.dirname(filename),{recursive:true});
   const store=new Store(filename);provider ||=createProvider(env,demo);const jobs=new Jobs(store,provider), oauth=new Map(), voiceJobs=new Map();
   const schedule = modelSchedule(scheduleFetch);
-  const voice=new VoiceSessions(store,provider,env.FFMPEG_PATH);
+  const mediaQueue = new MediaQueue(2,56), replies = new MediaReplies();
+  const voice=new VoiceSessions(store,provider,env.FFMPEG_PATH,mediaQueue);
   const mediaEnabled=env.MEDIA_ENABLED==='true';
   const sandbox = mediaEnabled && dev && filename === ':memory:'
     ? await mkdtemp(path.join(tmpdir(), 'myinterview-media-')) : null;
@@ -118,7 +122,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
     : new S3Objects(env)) : null;
   const staging = sandbox ? path.join(sandbox, 'staging')
     : env.VIDEO_STAGING_PATH || path.join(path.dirname(filename), 'video-staging');
-  const videos = objects ? new VideoUploads(store, objects, staging, env.FFMPEG_PATH) : null;
+  const videos = objects ? new VideoUploads(store, objects, staging, env.FFMPEG_PATH,mediaQueue) : null;
   const releaseUnusedAudio = setInterval(() => voice.sweep(), 60_000);
   releaseUnusedAudio.unref();
   // Same one-hour inactivity cutoff as begin(). Clean staging even if
@@ -279,6 +283,15 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
           }finally{voiceJobs.delete(key);}
         }
         const b=await json(req);
+        if ((action==='video-finish'||action==='voice-finish') && (b.waitForMedia===true || b.mediaTicket!==undefined)) {
+          store.own(actor,id);
+          const waiting=await replies.wait(actor.id,id,action,b,async()=>{
+            if(action==='video-finish') return videos.finish(actor,id,b);
+            videos?.assertSettled(id,b.attemptId);
+            return voice.finish(actor,id,b);
+          });
+          return waiting ? send(res,202,waiting) : send(res,200,store.own(actor,id));
+        }
         if(action==='video-begin')return send(res,200,await videos.begin(actor,id,b));
         if(action==='video-finish')return send(res,200,await videos.finish(actor,id,b));
         if(action==='video-cancel') {
@@ -298,7 +311,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
           }
           return send(res,200,recordFor(actor,await videos.remove(actor,id,b.turnId)));
         }
-        if(action==='prepare')return send(res,200,{interview:prepareTurn(store,actor,id,b.turnId),serverNow:Date.now()});
+        if(action==='prepare')return send(res,200,{interview:prepareTurn(store,actor,id,b.turnId,Date.now(),videos,b.withoutVideo===true),serverNow:Date.now()});
         if(action==='voice-progress') return send(res,200,voice.progress(actor,id,b));
         if(action==='voice-begin')return send(res,200,beginVoice(store,actor,id,b));
         if (action === 'voice-discard') {
@@ -306,7 +319,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
           // Keep the turn locked if storage is temporarily unavailable.
           if (videos) await videos.discard(actor,id,b.attemptId);
           const latest = discardVoice(store,actor,id,b);
-          voice.buffers.delete(b.attemptId);
+          voice.release(b.attemptId);
           return send(res,200,latest);
         }
         if (action === 'voice-finish') {
@@ -404,7 +417,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
     clearInterval(releaseStaging);
     await new Promise(resolve => server.close(resolve));
     await videos?.cleaning?.catch(() => {});
-    voice.buffers.clear();
+    voice.close();
     store.db.close();
     if (sandbox) {
       requireThat(path.dirname(path.resolve(sandbox)) === path.resolve(tmpdir()) &&

@@ -5,6 +5,8 @@ import { createProvider } from '../provider.mjs';
 import { createServer } from 'node:net';
 import { createHash } from 'node:crypto';
 import { BANK } from '../question-bank.mjs';
+import { compileGrounded } from '../grounded-evaluation.mjs';
+import { CODES } from '../rubric.mjs';
 
 async function harness(provider,dev=true,env={}) {
   // Let Windows choose an available port; random ports can hit OS exclusions.
@@ -110,7 +112,7 @@ test('HTTP: 보관 음성 부분 재생도 동의·세션·소유권 조건을 �
 test('HTTP: 전체 교수자 신규 공개·영상 인증/범위 요청/삭제·세션 권한 해제',async()=>{
  const {app,client}=await harness(undefined,true,{MEDIA_ENABLED:'true',PROFESSOR_SCOPE:'all-new'});try{
   const a=await client('student-a'),b=await client('student-b'),p=await client('professor'),admin=await client('admin'),guest=await client();
-  let i=(await a('/api/interviews',{mode:'basic',saveAudio:false,requestId:'media-http',sharingNoticeAccepted:true,practice:{prepareSeconds:0,answerSeconds:30,video:true}})).body;const turn=i.turns[0].id;
+  let i=(await a('/api/interviews',{mode:'basic',saveAudio:false,requestId:'media-http',practice:{prepareSeconds:0,answerSeconds:30,video:true}})).body;const turn=i.turns[0].id;
   assert.equal((await p('/api/interviews/'+i.id)).status,200);assert.equal((await b('/api/interviews/'+i.id)).status,403);
   await a(`/api/interviews/${i.id}/prepare`,{turnId:turn});i=(await a(`/api/interviews/${i.id}/voice-begin`,{turnId:turn})).body;const attemptId=i.turns[0].voice.id;
   const upload=(await a(`/api/interviews/${i.id}/video-begin`,{turnId:turn,attemptId,mime:'video/webm',background:'original'})).body.uploadId;
@@ -136,6 +138,29 @@ test('HTTP: 항공사 출제·내부 출처 비공개·타인 수정 차단·묶
   i=(await a('/api/interviews/'+i.id+'/evaluate',{})).body;assert.equal(i.result.items.length,5);assert.equal(i.result.score,0);assert.equal(i.result.unit,'root-group');
   const q=(await admin('/api/questions')).body.find(q=>q.metadata);assert.equal((await admin('/api/admin/questions',{...q,example:Boolean(q.example),text:'다른 내용'})).status,409);
  }finally{await app.close();}
+});
+
+test('HTTP: 과대 채점은 문항·합계·교수자 목록에서 보류하고 인용문은 검토용으로 남긴다',async t=>{
+ const provider=createProvider({},true);
+ provider.evaluate=async i=>compileGrounded({items:i.turns.map(turn=>({
+   turnId:turn.id,status:'answered',conflicts:[],observations:[{answerIndex:1,quote:turn.answer.text,checks:CODES}]
+ }))},i);
+ const {app,client}=await harness(provider,true,{PROFESSOR_SCOPE:'all-new'});t.after(()=>app.close());
+ const s=await client('student-a'),p=await client('professor');
+ const i=(await s('/api/interviews',{mode:'basic',saveAudio:false,airline:'ZE',questionStyle:'application',requestId:'hold'})).body;
+ const url='/api/interviews/'+i.id,text='승객을 늘 친절하게 대하고 최선을 다하겠습니다.';
+ await s(url+'/answer',{turnId:i.turns[0].id,version:0,skipped:false,text});
+ const result=(await s(url+'/evaluate',{})).body.result;
+ assert.equal(result.score,null);
+ assert.equal(result.items[0].criteria.length,16);
+ for(const actor of [s,p]){
+   const summary=(await actor('/api/interviews')).body[0];
+   assert.equal(summary.reviewRequired,true);assert.equal(summary.score,null);
+   assert.ok(!JSON.stringify(summary).includes(text));
+   const saved=(await actor(url)).body.result;
+   assert.equal(saved.items[0].score,null);assert.equal(saved.items[0].strength,'');
+   assert.equal(saved.items[0].evidence,text);
+ }
 });
 
 test('HTTP: 학생과 교수자에게 서류 문항 연도와 성격만 표시하고 출처 주소와 내부 ID는 숨긴다',async()=>{

@@ -1,3 +1,7 @@
+import { appendFileSync, mkdtempSync, rmdirSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { MediaQueue } from './media-queue.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { requireThat } from './domain.mjs';
 import { currentTurn, pendingVoice } from './practice.mjs';
@@ -7,19 +11,44 @@ import { transcriptMeasures } from './public/speech-analysis.js';
 const MiB = 1024 * 1024;
 const formats = ['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/wav'];
 
-// Only the server clock authorizes uploads. In-memory audio can be retransmitted
-// from the same tab on a network error. It must not outlive an abandoned retry.
+// Small takes stay in memory. Larger takes spill to a private, short-lived
+// file; the service has PrivateTmp and FFmpeg reads it without concatenation.
+function append(v, bytes) {
+  if (v.file) {
+    try { appendFileSync(v.file,bytes); }
+    catch (error) { truncateSync(v.file,v.size); throw error; }
+  } else {
+    const dir = mkdtempSync(join(tmpdir(),'myinterview-take-'));
+    const file = join(dir,'voice');
+    const data = Buffer.concat([...v.parts.map(p=>p.bytes),bytes]);
+    try { writeFileSync(file,data,{flag:'wx',mode:0o600}); }
+    catch (error) { try { unlinkSync(file); } catch {} rmdirSync(dir); throw error; }
+    v.dir=dir; v.file=file; v.header=Buffer.from(data.subarray(0,12));
+    for (const p of v.parts) delete p.bytes;
+  }
+}
 export class VoiceSessions {
-  constructor(store, provider, ffmpeg) {
+  constructor(store, provider, ffmpeg, queue = new MediaQueue()) {
+    this.queue = queue;
     this.store = store;
     this.provider = provider;
     this.ffmpeg = ffmpeg;
     this.buffers = new Map();
     this.jobs = new Map();
   }
+  release(key) {
+    const take = this.buffers.get(key);
+    if (take?.file) {
+      try { unlinkSync(take.file); }
+      catch (e) { if (e.code !== 'ENOENT') return; }
+      try { rmdirSync(take.dir); } catch { /* Never remove unrelated files. */ }
+    }
+    this.buffers.delete(key);
+  }
+  close() { for (const key of this.buffers.keys()) this.release(key); }
   sweep(time = Date.now()) {
     for (const [key, value] of this.buffers) {
-      if (value.at < time - 30 * 60_000 && !this.jobs.has(key)) this.buffers.delete(key);
+      if (value.at < time - 30 * 60_000 && !this.jobs.has(key)) this.release(key);
     }
   }
   check(actor, id, turnId, attempt) {
@@ -56,13 +85,14 @@ export class VoiceSessions {
       bytes.length <= 2 * MiB && v.size + bytes.length <= 20 * MiB, 400, '녹음 순서·크기·형식을 확인하세요.');
     requireThat(!v.sealed, 409, '인식 요청을 보낸 녹음은 이어서 쓸 수 없습니다.');
     const used = [...this.buffers.values()].reduce((sum, x) => sum + x.size, 0);
-    requireThat(used + bytes.length <= 64 * MiB, 503, '동시 녹음 처리 용량을 초과했습니다. 잠시 후 다시 시도하세요.');
+    requireThat(used + bytes.length <= (this.ffmpeg ? 384 : 64) * MiB, 503, '동시 녹음 처리 용량을 초과했습니다. 잠시 후 다시 시도하세요.');
     // No per-250ms rewrite of the entire interview. Only persist the transition.
     if (t.voice.status !== 'uploaded') {
       t.voice.status = 'uploaded';
       this.store.save(i);
     }
-    v.parts.push({ bytes, hash });
+    if (this.ffmpeg && v.size + bytes.length > MiB / 4) append(v,bytes);
+    v.parts.push(v.file ? {hash} : {bytes,hash});
     v.size += bytes.length;
     v.at = Date.now();
     this.buffers.set(attempt, v);
@@ -88,16 +118,20 @@ export class VoiceSessions {
     v.at = Date.now();
     // Even if all decoder slots are occupied, a fully submitted take is safe
     // to resume after a refresh. Partial streams never reach this point.
-    requireThat(this.jobs.size < 2, 503, '다른 음성을 처리 중입니다. 잠시 후 같은 녹음으로 다시 시도하세요.');
-    const job = this.execute(actor,id,b,{i,t,v,baseVersion});
+    requireThat(this.jobs.size < 32,503,'인식 대기가 많습니다. 같은 녹음으로 잠시 후 다시 시도하세요.');
+    this.queue.assertAvailable();
+    t.voice.processing = true;
+    this.store.save(i);
+    const weight = t.clock && t.clock.deadline - t.voice.startedAt > 180000 ? 2 : 1;
+    const job = this.queue.run(() => this.execute(actor,id,b,{v,baseVersion}),weight);
     this.jobs.set(key,job);
     try { return await job; } finally { this.jobs.delete(key); }
   }
-  async execute(actor,id,b,{i,t,v,baseVersion}){
-    t.voice.processing = true;
-    this.store.save(i);
+  async execute(actor,id,b,{v,baseVersion}){
+    let i,t;
     try{
-      const chunks = v.parts.map(p => p.bytes);
+      ({i,t}=this.check(actor,id,b.turnId,b.attemptId));
+      const chunks = v.file ? {file:v.file,header:v.header} : v.parts.map(p => p.bytes);
       const max = t.clock ? Math.min(610, (t.clock.deadline - t.voice.startedAt) / 1000) : 610;
       const normalized = this.ffmpeg ? await normalizeAudio(chunks, max, this.ffmpeg) : null;
       const bytes = normalized?.bytes || Buffer.concat(chunks);
@@ -117,7 +151,7 @@ export class VoiceSessions {
       this.store.transaction(()=>{
         if(i.saveAudio){t.audioId||=randomUUID();this.store.db.prepare('INSERT INTO audio VALUES(?,?,?,?,?) ON CONFLICT(interview,turn) DO UPDATE SET mime=excluded.mime,bytes=excluded.bytes').run(t.audioId,id,t.id,mime.split(';')[0],bytes);}
         this.store.save(i);if(!review)i=this.store.answer(actor,id,{turnId:t.id,text:transcript,version:t.draftVersion,skipped:false},true);
-      });this.buffers.delete(b.attemptId);return i;
+      });this.release(b.attemptId);return i;
     }catch(e){const latest=this.store.own(actor,id),turn=latest.turns.find(x=>x.id===b.turnId);if(turn.voice?.id===b.attemptId){turn.voice.processing=false;turn.voice.status='failed';this.store.save(latest);}throw e;}
   }
 }

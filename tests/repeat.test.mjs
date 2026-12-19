@@ -32,9 +32,8 @@ test('원질문 5개를 고른 순서로만 재연습하고 기존 기록과 답
   store.save(previous);
   store.professorScope = 'all-new';
   const start = { ...sample, repeat, mode:'followup', practice:{ prepareSeconds:5, answerSeconds:10 } };
-  assert.throws(() => store.start(student, start), /열람 범위/);
-  start.sharingNoticeAccepted = true;
   const next = store.start(student, start);
+  assert.equal(Object.hasOwn(next,'sharingNoticeAt'),false);
   assert.notEqual(next.id, previous.id);
   assert.equal(next.id, store.start(student, start).id);
   assert.equal(next.visibility, 'all-professors-v1');

@@ -131,10 +131,8 @@ async function verifyRoles(app, browser) {
   await s.wait('.repeat-preview');
   assert.equal(await s.page.locator('.repeat-preview blockquote').innerText(),target);
   assert.equal(await s.page.locator('input:checked[type=checkbox]').count(),0);
-  await s.click('면접 시작하기 →');
-  assert.equal(await s.page.locator('input[name=sharingNotice]:invalid').count(),1);
-  assert.equal(s.requests.filter(x => x === 'POST /api/interviews').length,0);
-  await s.page.locator('input[name=sharingNotice]').check();
+  assert.equal(await s.page.locator('[name=sharingNotice]').count(),0);
+  assert.match(await s.page.locator('#setup-form').innerText(), /모든 교수자와 관리자/);
   await s.page.locator('#prepare-seconds').fill('121');
   await s.click('면접 시작하기 →');
   assert.equal(s.requests.filter(x => x === 'POST /api/interviews').length,0);
