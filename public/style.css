@@ -304,6 +304,16 @@ progress::-webkit-progress-value {border-radius:6px;background:var(--green)}
 #camera-preview,.recorded-video {display:block;width:100%;max-height:380px;background:#192936;border-radius:12px;margin:12px 0}
 audio {width:100%;margin:12px 0}
 .media {margin:10px 0 24px}
+.camera-report {margin-top:16px;padding:18px;border-radius:12px;background:#edf6f2;font-size:.94rem;scroll-margin-top:18px}
+.camera-report h5,.camera-overview h2 {margin:0;font-size:1.05rem}
+.camera-report p {margin:8px 0 12px}
+.camera-report p:last-child {margin-bottom:0}
+.camera-report summary {margin-top:12px;color:var(--muted)}
+.camera-report button {margin-top:6px;display:block}
+.camera-metrics {display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.camera-metrics div {flex:1;min-width:74px;padding:8px 4px;text-align:center;background:white;border-radius:8px}
+.camera-metrics dt {font-size:.84rem;color:var(--muted)}
+.camera-metrics dd {margin:2px 0 0;font-size:1.12rem;font-weight:700}
 .speech-analysis {padding:18px;background:#edf4f7;border-radius:12px;font-size:.94rem;margin-top:16px}
 .speech-analysis h5,.coaching h5 {margin-top:0}
 .speech-data {display:flex;flex-wrap:wrap;gap:3px 18px;margin-bottom:12px}

@@ -1,4 +1,12 @@
-# 배경 처리 의존성과 에셋
+# 영상 분석과 배경 처리 의존성
+
+## 서버 분석기와 오프라인 검증
+
+- [MediaPipe 0.10.32](https://pypi.org/project/mediapipe/0.10.32/#files)의 x86-64 wheel에서 Tasks C 라이브러리와 동봉된 LICENSE만 설치한다. [설치 도구](scripts/prepare-vision.py)가 wheel 및 두 모델 파일의 SHA-256을 고정한다. ABI가 바뀔 수 있으므로 버전만 바꿔 교체하지 않는다.
+- Google의 [Face Landmarker float16 v1](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)과 [Pose Landmarker Lite float16 v1](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task)을 사용한다. [Face Mesh V2](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Face%20Mesh%20V2.pdf)와 [BlazePose GHUM 3D](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20BlazePose%20GHUM%203D.pdf)의 모델 카드를 참고한다. [Apache-2.0 사본](public/models/LICENSE-Apache-2.0.txt)을 포함한다.
+- 오프라인 시험에만 Wikimedia Commons의 합성 인물 두 장을 사용한다. Benlisquare의 [This AI-generated woman does not exist](https://commons.wikimedia.org/wiki/File:This_AI-generated_woman_does_not_exist.png)와 Owlsmcgee의 [Man 2](https://commons.wikimedia.org/wiki/File:Man_2.jpg)는 각 출처에서 퍼블릭 도메인으로 표시한다. 원본 파일명으로 `test-results/vision/`에 저장하면 [검증 도구](scripts/visual-fixture.mjs)가 해시를 검사한다. 이 이미지와 생성한 녹화는 운영에 포함하지 않는다.
+
+## 브라우저 배경 처리
 
 - `@mediapipe/tasks-vision` **1.3.0**, Apache-2.0. 사용자 승인 후 고정 버전 설치. package-lock.json으로 무결성 고정. npm 패키지 LICENSE/NOTICE를 보존한다.
 - Selfie Segmenter float16 모델: Google 공식 `https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite`에서 다운로드한 파일을 저장소에 고정했다. SHA256: `191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b`.

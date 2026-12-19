@@ -1,3 +1,4 @@
+import { VISUAL_VERSION } from './visual-feedback.mjs';
 import { reviewScores } from './score-review.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, randomInt } from 'node:crypto';
@@ -224,6 +225,7 @@ export class Store {
       aiProcessing:'automatic-v1',professor:l?.consent?l.professor:null,consentEpoch:l?.consent?l.epoch:null,
       settings:bankMode?{...BANK_POLICY,airline:b.airline,questionStyle:b.questionStyle,questionCount:qs.length,bankVersion:BANK_VERSION}:{...POLICY},status:'active',hidden:false,revision:0,turns:qs.map(q=>({id:randomUUID(),questionId:q.id,question:q.text,source:q.source,example:Boolean(q.example),category:q.category,metadata:q.metadata,parent:null,answer:null,draft:'',draftVersion:0})),feedback:[],result:null};
     configurePractice(i,b);
+    if (i.settings.practice?.video && this.visuals?.enabled) i.visualVersion=VISUAL_VERSION;
     if(this.professorScope==='all-new') i.visibility='all-professors-v1';
     return this.save(i);
   }
@@ -247,6 +249,15 @@ export class Store {
     t.answer={text:b.skipped?'':text,originalTranscript:t.originalTranscript??null,transcriptionVersion:t.transcriptionVersion??null,editedText:b.skipped?'':text,version:1,usedVersion:1,skipped:b.skipped,completedAt:now()}; t.draft=''; i.revision++;
     const root=t.parent||t.id,count=i.turns.filter(x=>x.parent===root).length;
     if(i.mode==='followup' && (!t.parent || i.settings.evaluationUnit==='root-group') && !b.skipped && text && count<i.settings.followupsPerQuestion) { i.status='followup_failed'; i.pendingTurn=t.id; }
+    if (this.visuals && i.visualVersion && t.video?.key && !b.skipped) {
+      const commit=()=>{
+        this.save(i);
+        this.visuals.enqueue(i,t);
+        return i;
+      };
+      // Automatic transcription already has an audio + answer transaction.
+      return this.stagedSummaries ? commit() : this.transaction(commit);
+    }
     return this.save(i);
   }
   hide(actor,id) { const i=this.own(actor,id); i.hidden=true; return this.save(i); }

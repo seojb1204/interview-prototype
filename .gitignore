@@ -7,4 +7,6 @@
 data/
 node_modules/
 test-results/
+vision-runtime/
+__pycache__/
 client_secret*.json

@@ -11,6 +11,10 @@ export class MediaQueue {
     this.waiting = [];
   }
   get busy() { return this.used > 0 || this.waiting.length > 0; }
+  async idle() {
+    if (!this.busy) return;
+    await new Promise(resolve=>(this.waitIdle ??= []).push(resolve));
+  }
   assertAvailable() {
     requireThat(this.waiting.length < this.maxWaiting,503,'처리 대기가 많습니다. 같은 녹음으로 잠시 후 다시 시도하세요.');
   }
@@ -27,7 +31,11 @@ export class MediaQueue {
       this.used += weight;
       (async () => {
         try { resolve(await work()); } catch (e) { reject(e); }
-        finally { this.used -= weight; this.drain(); }
+        finally {
+          this.used -= weight;
+          this.drain();
+          if (!this.busy) for (const done of this.waitIdle?.splice(0) || []) done();
+        }
       })();
     }
   }

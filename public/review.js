@@ -1,5 +1,7 @@
 import { $, esc, btn, date, modeName, practiceName, dataId, shell, jump } from './ui.js';
 
+import { cameraOverview, cameraReport } from './camera-review.js';
+
 const dimension = ['질문 의도','구체적 근거','전달 구조','직무·상황 판단'];
 const category = ['I','E','S','J'];
 const positions = { leading:'시작', internal:'중간', trailing:'끝' };
@@ -62,6 +64,7 @@ export function mediaDetails(i, t, user) {
         `<option value="${n}" ${n===1?'selected':''}>${n}배속</option>`).join('')}</select>
       <span class="media-error error" role="status"></span>
     </div>` : ''}
+    ${video && i.camera?.[t.id] ? `<section class="camera-report" id="camera-${esc(t.id)}" aria-live="polite">${cameraReport(i.camera[t.id])}</section>` : ''}
     ${speechReport(t.speechAnalysis, hasPlayer)}
   </div>`;
 }
@@ -95,6 +98,10 @@ export function bindMedia() {
       const target = event.target.closest('[data-action="media-seek"]');
       if (!target) return;
       event.stopPropagation();
+      if (target.dataset.video) {
+        current = panel.querySelector('video');
+        current.scrollIntoView({block:'center'});
+      }
       const at = target.dataset.at !== undefined ? Number(target.dataset.at) :
         Math.max(0, current.currentTime + Number(target.dataset.by));
       try {
@@ -143,13 +150,13 @@ export function coachingFor(f, rubric) {
   if (f.status === 'unanswered') return {issue:'제출된 답변이 없습니다.', action:'질문에 대한 내 결론을 한 문장으로 먼저 말해 보세요.'};
   if (f.status === 'unrelated') return {issue:'답변에서 질문에 대한 직접적인 답을 찾기 어렵습니다.',
     action:f.improvement || '첫 문장에 질문의 핵심어와 내 답을 함께 넣어 보세요.'};
-  if (f.conflicts?.length) return {issue:'아래 두 문장에서 판단 기준이 달라집니다. 어떤 조건에서 선택이 달라지는지 불분명합니다.',
-    action:'같은 상황이라면 한 가지 기준을 선택하세요. 상황이 다르다면 각각의 조건을 먼저 밝혀 주세요.'};
   const checks = f.criteria || [];
   if (f.reviewRequired) {
     return {review:true,issue:'같은 인용문이 네 영역에 반복돼 점수를 보류했습니다.',
       action:'영역별 근거를 펼쳐, 이 문장이 각 항목을 실제로 설명하는지 확인하세요.'};
   }
+  if (f.conflicts?.length) return {issue:'아래 두 문장에서 판단 기준이 달라집니다. 어떤 조건에서 선택이 달라지는지 불분명합니다.',
+    action:'같은 상황이라면 한 가지 기준을 선택하세요. 상황이 다르다면 각각의 조건을 먼저 밝혀 주세요.'};
   if (!f.criteria && !f.nextCheck && f.score < 100 && rubric && f.scores && f.improvement) {
     const weakest = rubric.map((max,n)=>({n,ratio:max>0 ? f.scores[n]/max : 1}))
       .filter(x=>x.ratio<1).sort((a,b)=>a.ratio-b.ratio)[0];
@@ -236,6 +243,7 @@ export function showReview(i, user, status) {
             'jump','','data-id="comments"') : ''}</div>
       </div>
     </section>
+    ${i.camera ? `<section class="card row camera-overview" id="camera-overview">${cameraOverview(i)}</section>` : ''}
     <details class="score-help"><summary>점수를 읽는 방법</summary>
       <p>${esc(i.settings.disclaimer)} 음성과 영상은 내용 점수에 포함되지 않습니다.</p>
       <p>${grouped ? '건너뛰거나 질문과 무관한 답변도 0점으로 평균에 포함합니다.' :

@@ -1,5 +1,5 @@
 // Loopback only, synthetic accounts/records and no credentials. This process
-// never loads .env, uses a real provider, or connects to a persistent store.
+// never loads .env or uses a real provider. The optional disk DB is temporary.
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -11,7 +11,7 @@ import { fixture, mockObservations } from '../fixtures/evaluation-fixture.mjs';
 import { BANK } from '../question-bank.mjs';
 
 export async function startQaApp({ seed = true, media = true, provider = createProvider({}, true),
-  scope = 'all-new', ffmpeg = process.env.FFMPEG_PATH, testBroker } = {}) {
+  scope = 'all-new', ffmpeg = process.env.FFMPEG_PATH, visualAnalyzer, temporaryDb=false, testBroker } = {}) {
   const reserve = createServer();
   await new Promise((resolve, reject) => reserve.once('error', reject).listen(0, '127.0.0.1', resolve));
   const port = reserve.address().port;
@@ -20,7 +20,7 @@ export async function startQaApp({ seed = true, media = true, provider = createP
   const app = await createApp({
     env: { APP_ORIGIN: origin, MEDIA_ENABLED: String(media), PROFESSOR_SCOPE: scope, FFMPEG_PATH: ffmpeg,
       ...(testBroker ? { DS_ORIGIN:'https://portal.example.test/dongseol', DS_CLIENT_KEY:'offline'.repeat(6) } : {}) },
-    dbPath: ':memory:', dev: true, provider, brokerFetch:testBroker
+    dbPath: temporaryDb ? ':temporary:' : ':memory:', dev: true, provider, visualAnalyzer, brokerFetch:testBroker
   });
   if (seed) seedRecords(app.store);
   await new Promise((resolve, reject) => app.server.once('error', reject).listen(port, '127.0.0.1', resolve));

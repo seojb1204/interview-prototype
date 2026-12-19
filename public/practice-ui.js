@@ -1,4 +1,4 @@
-import { VideoCapture } from './video-capture.js';
+import { VideoCapture, prepareVideoPreview } from './video-capture.js';
 import { ChunkQueue } from './chunk-queue.js';
 import { $, btn } from './ui.js';
 import { deviceError, levelMeter, stopTracks, requestDevice } from './input-meter.js';
@@ -32,6 +32,7 @@ export class PracticeUI {
         if (this.recording || this.starting) this.interrupted('화면이 전환되어 녹음을 멈췄습니다.');
         else if (this.checking || this.video.active) this.closePreview('화면을 벗어나 미리보기를 종료했습니다.');
       } else {
+        if (this.deferredPrepare) void this.synchronize();
         this.tick();
       }
     });
@@ -104,6 +105,7 @@ export class PracticeUI {
     clearInterval(this.timer);
     clearTimeout(this.capacityRetry);
     this.waitingForCamera = false;
+    this.deferredPrepare = false;
     this.generation++;
     this.mounted = false;
     this.clock = null;
@@ -173,6 +175,14 @@ export class PracticeUI {
     this.syncing = true;
     this.updateButtons();
     try {
+      const interview = this.h.get();
+      if (interview.settings.practice.video && !withoutVideo && !next(interview)?.clock) {
+        if (!this.waitingForCamera) $('#practice-clock').textContent = '영상 준비 중';
+        await prepareVideoPreview();
+        if (!this.isCurrent(generation)) return;
+        this.deferredPrepare = document.hidden;
+        if (this.deferredPrepare) return;
+      }
       const start = performance.now();
       const response = await this.h.api(base(this.interview) + '/prepare',{ turnId:this.turn, withoutVideo:withoutVideo===true });
       if (!this.isCurrent(generation)) return;

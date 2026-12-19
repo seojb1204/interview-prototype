@@ -45,6 +45,7 @@ test('모델이 원론적인 한 문장에 모든 항목을 잘못 부여하면 
   assert.equal(item.reviewRequired,true);
   assert.equal(item.strength,'');
   assert.equal(f.review,true);
+  assert.equal(coachingFor({...item,conflicts:[{quote:'두 가지'},{quote:'한 가지'}]}).review,true);
   assert.ok(!f.strength);
   assert.ok(!coachingFor({status:'unrelated',strength:'무조건 칭찬'}).strength);
 });

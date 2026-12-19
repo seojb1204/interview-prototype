@@ -254,7 +254,11 @@ export class VideoUploads {
     requireThat(t?.video?.key, 404, '영상이 없습니다.');
     await this.objects.delete(t.video.key);
     const latest = this.store.get(id), turn = latest.turns.find(t => t.id === turnId);
-    if (turn.video?.key === t.video.key) turn.video = { deleted: true, deletedAt: new Date().toISOString() };
-    return this.store.save(latest);
+    if (turn.video?.key !== t.video.key) return latest;
+    return this.store.transaction(()=>{
+      turn.video = { deleted: true, deletedAt: new Date().toISOString() };
+      this.store.visuals?.forget(t.video.key);
+      return this.store.save(latest);
+    });
   }
 }

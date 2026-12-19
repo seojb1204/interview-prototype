@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { makeBroker } from './dongseol.mjs';
 import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,8 @@ import {prepareTurn,beginVoice,canDiscardVoice,discardVoice,expireTurn,writable}
 import {VoiceSessions} from './voice.mjs';
 import {LocalObjects,S3Objects,byteRange} from './object-store.mjs';
 import {VideoUploads} from './video.mjs';
+import {VisualJobs} from './visual-jobs.mjs';
+import {visualEngine} from './visual-engine.mjs';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 
@@ -51,8 +53,10 @@ function send(res,status,data,headers={}) {
 }
 // The deployed reviewer view contains submitted text only, including during
 // an active interview and after a feedback or administrative media update.
-function recordFor(actor, interview) {
-  if (actor.id === interview.owner) return interview;
+function recordFor(actor, interview,visuals) {
+  const camera=visuals?.reports(interview);
+  const extra=camera && Object.keys(camera).length ? {camera} : {};
+  if (actor.id === interview.owner) return {...interview,...extra};
   const {id,owner,studentName,createdAt,mode,status,hidden,result,feedback} = interview;
   const {airline,disclaimer,rubric,rubricVersion} = interview.settings;
   const turns = interview.turns.map(t => {
@@ -67,12 +71,12 @@ function recordFor(actor, interview) {
     }
     return item;
   });
-  return {id,owner,studentName,createdAt,mode,status,hidden,turns,result,feedback,
+  return {id,owner,studentName,createdAt,mode,status,hidden,turns,result,feedback,...extra,
     settings:{airline,disclaimer,rubric,rubricVersion,questionStyle:interview.settings.questionStyle}};
 }
 
 const publicFiles = new Set([
-  '/', '/app.js', '/ui.js', '/admin.js', '/input-meter.js', '/navigation.js', '/records.js', '/review.js', '/setup.js',
+  '/', '/app.js', '/ui.js', '/admin.js', '/input-meter.js', '/navigation.js', '/records.js', '/review.js', '/camera-review.js', '/setup.js',
   '/style.css', '/practice-ui.js', '/speech-analysis.js', '/video-capture.js', '/chunk-queue.js'
 ]);
 const modelAsset = /^\/vendor\/(vision_bundle\.mjs|wasm\/vision_wasm_(?:module_)?internal\.(?:js|wasm))$/;
@@ -98,7 +102,7 @@ async function sendAsset(req,res,urlPath,mediaAsset) {
   await pipeline(createReadStream(location),res);
 }
 
-export async function createApp({env=process.env,dev=false,demo=false,dbPath,provider,googleFetch=fetch,brokerFetch=fetch,scheduleFetch=dev || demo ? null : fetch}={}) {
+export async function createApp({env=process.env,dev=false,demo=false,dbPath,provider,visualAnalyzer,googleFetch=fetch,brokerFetch=fetch,scheduleFetch=dev || demo ? null : fetch}={}) {
   requireThat(!(env.NODE_ENV==='production' && (dev||demo)),500,'운영 환경에서는 개발 로그인을 사용할 수 없습니다.');
   requireThat(!demo || dev,500,'모의 AI는 개발 환경에서만 사용할 수 있습니다.');
   const origin=env.APP_ORIGIN||`http://127.0.0.1:${env.PORT||4173}`;
@@ -108,21 +112,35 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
   const ds = makeBroker(env,brokerFetch);
   const hash = value => createHash('sha256').update((ds ? 'ds:' : '') + value).digest('hex');
   const sidCookie = ds ? '__Host-ds_interview' : 'sid';
-  const filename=dbPath||path.resolve(ROOT,env.DB_PATH||(dev?'data/development.sqlite':'data/interview.sqlite'));
+  const tempDb=dev && dbPath===':temporary:';
+  const sandbox=tempDb || (env.MEDIA_ENABLED==='true' && dev && dbPath===':memory:')
+    ? await mkdtemp(path.join(tmpdir(),'myinterview-media-')) : null;
+  const filename=tempDb ? path.join(sandbox,'generated.sqlite') : dbPath||path.resolve(ROOT,env.DB_PATH||(dev?'data/development.sqlite':'data/interview.sqlite'));
   if(filename!==':memory:')await mkdir(path.dirname(filename),{recursive:true});
   const store=new Store(filename);provider ||=createProvider(env,demo);const jobs=new Jobs(store,provider), oauth=new Map(), voiceJobs=new Map();
   const schedule = modelSchedule(scheduleFetch);
   const mediaQueue = new MediaQueue(2,56), replies = new MediaReplies();
   const voice=new VoiceSessions(store,provider,env.FFMPEG_PATH,mediaQueue);
   const mediaEnabled=env.MEDIA_ENABLED==='true';
-  const sandbox = mediaEnabled && dev && filename === ':memory:'
-    ? await mkdtemp(path.join(tmpdir(), 'myinterview-media-')) : null;
   const objects = mediaEnabled ? (dev
     ? new LocalObjects(path.join(sandbox || path.join(ROOT, 'data'), 'private-video'))
     : new S3Objects(env)) : null;
   const staging = sandbox ? path.join(sandbox, 'staging')
     : env.VIDEO_STAGING_PATH || path.join(path.dirname(filename), 'video-staging');
   const videos = objects ? new VideoUploads(store, objects, staging, env.FFMPEG_PATH,mediaQueue) : null;
+  // Releases opt in explicitly. Plain development/test runs never discover
+  // local model files implicitly and legacy interviews have no version tag.
+  const enabled=env.VIDEO_ANALYSIS_ENABLED==='true' || (!dev && env.VIDEO_ANALYSIS_ENABLED===undefined &&
+    existsSync(path.join(ROOT,'vision-runtime','ENABLED')));
+  if (enabled && videos && !visualAnalyzer) {
+    visualAnalyzer=await visualEngine({ffmpeg:env.FFMPEG_PATH,python:env.VIDEO_PYTHON_PATH||'/usr/bin/python3'});
+  }
+  const visuals=videos && new VisualJobs(store,{objects,analyze:visualAnalyzer,queue:mediaQueue,
+    directory:path.join(staging,'analysis')});
+  if (visuals) {
+    store.visuals=visuals;
+    await visuals.start();
+  }
   const releaseUnusedAudio = setInterval(() => voice.sweep(), 60_000);
   releaseUnusedAudio.unref();
   // Same one-hour inactivity cutoff as begin(). Clean staging even if
@@ -164,7 +182,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         const mediaAsset = mediaEnabled && (p === '/models/selfie_segmenter.tflite' || modelAsset.test(p));
         if (mediaAsset || publicFiles.has(p)) return await sendAsset(req,res,p,mediaAsset);
       }
-      if(p==='/api/status' && method==='GET')return send(res,200,{dev,mediaEnabled,professorScope:store.professorScope,policy:POLICY,airlines:env.BANK_ENABLED==='false'?{}:AIRLINES,bankOptions:env.BANK_ENABLED==='false'?{}:BANK_OPTIONS,bankVersion:BANK_VERSION,ai:provider.status,...(ds?{dongseol:true}:{}),google:Boolean(ds || env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)?'configured-unverified':'disconnected'});
+      if(p==='/api/status' && method==='GET')return send(res,200,{dev,mediaEnabled,videoAnalysis:Boolean(visuals?.enabled),professorScope:store.professorScope,policy:POLICY,airlines:env.BANK_ENABLED==='false'?{}:AIRLINES,bankOptions:env.BANK_ENABLED==='false'?{}:BANK_OPTIONS,bankVersion:BANK_VERSION,ai:provider.status,...(ds?{dongseol:true}:{}),google:Boolean(ds || env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)?'configured-unverified':'disconnected'});
       if(p==='/auth/dev' && method==='POST') {
         requireThat(dev && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress),404,'경로를 찾을 수 없습니다.');sameOrigin(req);
         const b=await json(req),user=store.user(b.id);requireThat(user && user.id.startsWith('dev-'),400,'개발 계정을 선택하세요.');
@@ -252,10 +270,14 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
       if(p==='/api/interviews' && method==='POST'){const b=await json(req);requireThat(!b.practice?.video||mediaEnabled,503,'영상 저장 기능은 아직 운영에 활성화되지 않았습니다.');requireThat(env.BANK_ENABLED!=='false'||b.airline===undefined,503,'항공사 질문은행 점검 중입니다. 기존 질문으로 연습해 주세요.');return send(res,201,store.start(actor,b));}
       const mediaMatch=p.match(/^\/api\/interviews\/([^/]+)\/video\/([^/]+)$/);
       if(mediaMatch&&method==='GET'){requireThat(videos,503,'영상 기능이 비활성화되었습니다.');const i=store.read(actor,mediaMatch[1]),t=i.turns.find(t=>t.id===mediaMatch[2]);requireThat(t?.video?.key,404,'보관된 영상이 없습니다.');if(req.headers.range)byteRange(t.video.bytes,req.headers.range);const r=await objects.get(t.video.key,req.headers.range);res.writeHead(r.status,{'Content-Type':t.video.mime,'Cache-Control':'no-store','Cross-Origin-Resource-Policy':'same-origin',...r.headers});await pipeline(r.body instanceof Readable?r.body:Readable.fromWeb(r.body),res);return;}
-      const match=p.match(/^\/api\/interviews\/([^/]+)(?:\/(draft|answer|followup|evaluate|hide|feedback|transcribe|prepare|voice-begin|voice-chunk|voice-progress|voice-finish|voice-discard|expire|video-begin|video-chunk|video-finish|video-cancel|video-delete))?$/);
+      const match=p.match(/^\/api\/interviews\/([^/]+)(?:\/(draft|answer|followup|evaluate|hide|feedback|transcribe|prepare|voice-begin|voice-chunk|voice-progress|voice-finish|voice-discard|expire|video-begin|video-chunk|video-finish|video-cancel|video-delete|camera))?$/);
       if(match) {
         const [,id,action]=match;
-        if(!action && method==='GET')return send(res,200,recordFor(actor,store.read(actor,id)));
+        if(!action && method==='GET')return send(res,200,recordFor(actor,store.read(actor,id),visuals));
+        if(action==='camera' && method==='GET') {
+          const i=store.read(actor,id);
+          return send(res,200,visuals?.reports(i) || {});
+        }
         requireThat(method==='POST',405,'지원하지 않는 요청 방식입니다.');
         if(action?.startsWith('video-'))requireThat(videos,503,'영상 기능이 비활성화되었습니다.');
         if(action==='video-chunk'){videos.own(actor,id,url.searchParams.get('upload'));return send(res,200,await videos.chunk(actor,id,url.searchParams.get('upload'),Number(url.searchParams.get('seq')),await body(req,4*1024*1024)));}
@@ -309,7 +331,7 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
             await videos.removePrevious(actor,id,b.turnId,b.replaceForAttempt);
             return send(res,200,{ ok:true });
           }
-          return send(res,200,recordFor(actor,await videos.remove(actor,id,b.turnId)));
+          return send(res,200,recordFor(actor,await videos.remove(actor,id,b.turnId),visuals));
         }
         if(action==='prepare')return send(res,200,{interview:prepareTurn(store,actor,id,b.turnId,Date.now(),videos,b.withoutVideo===true),serverNow:Date.now()});
         if(action==='voice-progress') return send(res,200,voice.progress(actor,id,b));
@@ -330,9 +352,9 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
         if(action==='expire')return send(res,200,expireTurn(store,actor,id,b.turnId));
         if(action==='draft')return send(res,200,store.draft(actor,id,b));
         if(action==='answer')return send(res,200,store.answer(actor,id,b));
-        if(action==='followup'||action==='evaluate')return send(res,200,await jobs.run(actor,id,action));
+        if(action==='followup'||action==='evaluate')return send(res,200,recordFor(actor,await jobs.run(actor,id,action),visuals));
         if(action==='hide')return send(res,200,store.hide(actor,id));
-        if(action==='feedback')return send(res,200,recordFor(actor,store.feedback(actor,id,b.text,b.expected)));
+        if(action==='feedback')return send(res,200,recordFor(actor,store.feedback(actor,id,b.text,b.expected),visuals));
       }
       const audioMatch=p.match(/^\/api\/audio\/([^/]+)$/);
       if(audioMatch && method==='GET') {
@@ -416,6 +438,8 @@ export async function createApp({env=process.env,dev=false,demo=false,dbPath,pro
     clearInterval(releaseUnusedAudio);
     clearInterval(releaseStaging);
     await new Promise(resolve => server.close(resolve));
+    await visuals?.close();
+    await mediaQueue.idle();
     await videos?.cleaning?.catch(() => {});
     voice.close();
     store.db.close();

@@ -25,9 +25,9 @@ export function byteRange(size, range) {
 export class LocalObjects{
   constructor(root){this.root=root;}
   async put(key,file){await mkdir(this.root,{recursive:true,mode:0o700});await copyFile(file,path.join(this.root,safe(key)));}
-  async get(key,range){const file=path.join(this.root,safe(key));let size;try{size=(await stat(file)).size;}catch{requireThat(false,404,'영상을 찾을 수 없습니다.');}
+  async get(key,range,signal){const file=path.join(this.root,safe(key));let size;try{size=(await stat(file)).size;}catch{requireThat(false,404,'영상을 찾을 수 없습니다.');}
     const { start, end, status, headers } = byteRange(size, range);
-    return {status,headers,body:createReadStream(file,{start,end})};}
+    return {status,headers,body:createReadStream(file,{start,end,signal})};}
   async delete(key){await unlink(path.join(this.root,safe(key))).catch(e=>{if(e.code!=='ENOENT')throw e;});}
 }
 // Minimal SigV4 adapter: private bucket, server-authenticated streaming only.
@@ -43,7 +43,7 @@ export class S3Objects {
       /^[a-z0-9-]+$/.test(this.region) && this.key && this.secret,500,'비공개 영상 저장소 설정이 필요합니다.');
   }
 
-  async request(method,key,{file,range} = {}) {
+  async request(method,key,{file,range,signal} = {}) {
     safe(key);
     const host = `${this.bucket}.s3.${this.region}.amazonaws.com`;
     const uri = `/interviews/${key}`;
@@ -78,7 +78,7 @@ export class S3Objects {
     try {
       response = await this.fetch(`https://${host}${uri}`,{
         method,headers,...(file ? { body:stream, duplex:'half' } : {}),
-        signal:AbortSignal.timeout(120000),redirect:'error'
+        signal:signal ? AbortSignal.any([signal,AbortSignal.timeout(120000)]) : AbortSignal.timeout(120000),redirect:'error'
       });
     } catch {
       requireThat(false,503,failure);
@@ -99,8 +99,8 @@ export class S3Objects {
     await response.body?.cancel();
   }
 
-  async get(key,range) {
-    const response = await this.request('GET',key,{range});
+  async get(key,range,signal) {
+    const response = await this.request('GET',key,{range,signal});
     const headers = {};
     for (const k of ['content-length','content-range','accept-ranges']) {
       if (response.headers.has(k)) headers[k] = response.headers.get(k);

@@ -1,3 +1,4 @@
+import { cameraOverview, watchCamera } from './camera-review.js';
 import { PracticeUI } from './practice-ui.js';
 import { $, esc, btn, stateName, modeName, shell, loginView, toast, providerNotice, sourceLabel, practiceName } from './ui.js';
 import { initialFilter, showHome, showRecords, showStudents } from './records.js';
@@ -387,7 +388,10 @@ function renderInterview() {
   practice.unmount();
   clearTimeout(draftTimer);
   globalThis.speechSynthesis?.cancel();
-  if (i.status === 'complete') return showReview(i,me.user,status);
+  if (i.status === 'complete') {
+    showReview(i,me.user,status);
+    return watchCamera(i,()=>api('/api/interviews/'+encodeURIComponent(i.id)+'/camera'));
+  }
   const complete = i.turns.filter(t => t.answer), turn = nextTurn();
   const failed = i.status === 'followup_failed' || i.status === 'evaluation_failed';
   let body;
@@ -588,12 +592,19 @@ async function action(name,el) {
   if (name === 'followup' || name === 'evaluate') return runJob(name);
   if (name === 'video-delete') {
     if (unsaved()) throw Error('작성 중인 내용을 먼저 저장해 주세요.');
-    if (!confirm('보관한 영상을 삭제할까요? 복구할 수 없습니다. 답변, 평가, 별도 보관 음성은 유지됩니다.')) return;
+    const remove=current.camera?.[el.dataset.turn] ? '영상과 영상 분석 결과를' : '보관한 영상을';
+    if (!confirm(remove+' 삭제할까요? 복구할 수 없습니다. 답변, 내용 평가, 별도 보관 음성은 유지됩니다.')) return;
     const oldId = current.id;
     const result = await api(path('/video-delete'), { turnId:el.dataset.turn });
     if (current?.id !== oldId) return;
     const turn = current.turns.find(t => t.id === el.dataset.turn);
     turn.video = result.turns.find(t => t.id === turn.id).video;
+    current.camera = result.camera;
+    const overview=$('#camera-overview');
+    if (overview) {
+      overview.innerHTML=cameraOverview(current);
+      overview.hidden=!overview.innerHTML;
+    }
     const media = el.closest('.media');
     media.querySelector('video')?.pause();
     media.outerHTML = mediaDetails(current,turn,me.user);

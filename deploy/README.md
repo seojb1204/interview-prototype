@@ -1,8 +1,22 @@
-# MyInterview 운영 기준 · 2026-12-15
+# MyInterview 운영 기준
+
+현재 버전의 검증 내역과 변경 이력은 [품질 검토](../QUALITY_REVIEW.md)를 기준으로 한다. 이전 버전의 환경 파일이나 프록시 설정을 공용 서버에 덮어쓰지 않는다.
+
+## 저장 영상 분석
+
+1. 배포 전 [의존성 목록](../THIRD_PARTY.md)에서 운영체제에 맞는 MediaPipe 0.10.32 wheel과 두 모델을 받는다. Python 3.12 x86-64에서 `python scripts/prepare-vision.py <캐시경로>`를 실행한다. Windows에서 Linux 번들을 준비할 때는 `--platform linux --target <릴리스>/vision-runtime`을 추가한다. 모델과 라이브러리는 공개 정적 경로 밖에 두고 앱 계정에 읽기만 허용한다.
+2. 앱 소스에는 루트의 모든 `.mjs`, `vision-worker.py`, `public/`, package 파일, `scripts/backup.mjs`, `THIRD_PARTY.md`를 포함한다. 잠금 파일과 브라우저 런타임을 대조한다. 서비스 계정으로 FFmpeg와 Python이 실행되고 라이브러리를 읽을 수 있어야 한다. 서버의 환경 변수와 저장소 인증 정보는 분석 프로세스로 전달하지 않는다.
+3. 승인된 릴리스에서만 `VIDEO_ANALYSIS_ENABLED=true`를 설정하거나 운영 릴리스의 `vision-runtime/ENABLED` 파일을 포함한다. 명시적인 `false`가 우선한다. `MEDIA_ENABLED=true`, `FFMPEG_PATH`, 기존 비공개 저장소 설정을 사용한다. Python 경로는 기본 `/usr/bin/python3`이며 `VIDEO_PYTHON_PATH`로 지정할 수 있다. 개발 서버는 파일만으로 자동 활성화되지 않는다.
+4. 로컬은 실제 자격 증명 없이 `FFMPEG_PATH`, `MI_PYTHON`, Playwright 및 [합성 시험 자료](../THIRD_PARTY.md)를 준비해 `node scripts/offline-qa.mjs --vision --media`를 실행한다. Ubuntu 사용자 systemd에서 `node scripts/classroom-check.mjs --linux-limit --vision --seconds=90` 또는 `--seconds=600`으로 부하 생성기와 임시 SQLite 앱을 분리한다. `MI_LINUX_VISION`은 별도 Linux 번들 경로를 쓸 때만 설정한다.
+5. 중지 전 진행 중인 면접·미디어·분석 작업 및 연결을 확인하고 전용 SQLite 백업의 권한, 무결성, 외래키, 표별 건수를 대조한다. 전용 릴리스 링크만 교체한다. 기존 설정과 이전 릴리스는 보존한다. 재시작 후 작업 경로, 파일 해시, `/api/status`의 `videoAnalysis`, 85문항 구성, 인증 진입 및 백업 타이머를 검증한다. 공개 파일은 `node scripts/release-check.mjs --public <전체커밋ID>`로 확인한다.
+6. 한 프로세스가 SQLite `visual_jobs`와 임시 디렉터리를 전담한다. 새 영상의 확정된 답변만 등록한다. 저장소 조회 전 시도 횟수를 기록하고, 실패 시 15초와 60초 간격으로 최대 두 번 더 시도한다. 중단 시 이미 소비한 시도 횟수를 유지한다. 네트워크나 모델 장애를 점검할 때는 상태별 건수만 확인하고 재등록·횟수 초기화·과거 영상 일괄 처리를 하지 않는다. 임시 파일은 처리 후와 재시작 시 정리한다.
+7. 이상 시 먼저 새 요청과 쓰기를 확인하고 MyInterview만 이전 릴리스로 전환한다. 이전 코드는 새 테이블을 사용하지 않는다. 새 서류 면접이나 보류된 평가의 표시가 구버전에서 제한될 수 있으므로 새 쓰기를 이전 스냅샷으로 덮지 않는다. 롤백 후 새 버전으로 복귀할 때 작업 상태와 접근 범위를 다시 확인한다.
+
+## 2026-12-15 전환 이력
 
 [배포 근거와 제한](../QUALITY_REVIEW.md) · [배포 검사 기록](../docs/quality/deployment-20261215.json)
 
-현재 운영 후보의 Git 기준은 `release/myinterview-20261215`, 커밋은 `f173c91a863578143ffb5f650769fc375f7b9d7b`이다. 운영에서 동설 연동용 설정과 MyInterview 전용 설정을 함께 사용한다. GitHub에 남아 있는 이전 서비스 파일이나 아래 과거 기록으로 공용 설정·프록시·운영 환경 파일을 덮어쓰지 않는다.
+12월 15일 운영 후보의 Git 기준은 `release/myinterview-20261215`, 커밋은 `f173c91a863578143ffb5f650769fc375f7b9d7b`이다. 운영에서 동설 연동용 설정과 MyInterview 전용 설정을 함께 사용한다. GitHub에 남아 있는 이전 서비스 파일이나 아래 과거 기록으로 공용 설정·프록시·운영 환경 파일을 덮어쓰지 않는다.
 
 ## 다음 평가 모델 종료에 대비하기
 

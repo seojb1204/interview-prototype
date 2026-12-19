@@ -56,9 +56,10 @@ export function fileMatch(file, bytes, expected) {
 }
 
 // Field names are part of the client/server contract. Never persist a full live response.
-export function statusContract(status, requirePortal = false) {
+export function statusContract(status, requirePortal = false, requireCamera = false) {
   const expected = ['dev','mediaEnabled','professorScope','policy','airlines','bankOptions','bankVersion','ai','google'];
   if (requirePortal) expected.push('dongseol');
+  if (requireCamera) expected.push('videoAnalysis');
   const keys = Object.keys(status);
   const extra = keys.filter(key => !expected.includes(key)).sort();
   const missing = expected.filter(key => !keys.includes(key));
@@ -73,6 +74,8 @@ export async function checkRelease(sha, read, model) {
   const portal = git('ls-tree','--name-only',sha,'--','dongseol.mjs').toString().trim() === 'dongseol.mjs';
   const expected = (portal ? fixed.concat(integrated) : fixed).map(file => [file,base('public/' + file)]);
   const vendor = 'node_modules/@mediapipe/tasks-vision';
+  const camera=Boolean(git('ls-tree','--name-only',sha,'--','public/camera-review.js').length);
+  if (camera) expected.push(['camera-review.js',base('public/camera-review.js')]);
   const lock = JSON.parse(base('package-lock.json')).packages[vendor];
   const installed = JSON.parse(readFileSync(resolve(root,'node_modules/.package-lock.json'))).packages[vendor];
   if (!lock?.integrity || lock.integrity !== installed?.integrity) throw Error('Check local npm ci against the target lockfile');
@@ -94,6 +97,7 @@ export async function checkRelease(sha, read, model) {
   const checks = {
     healthy:JSON.parse(health.bytes).status === 'ok',
     noStore:status.headers['cache-control'] === 'no-store',
+    ...(camera ? {videoAnalysis:s.videoAnalysis===true} : {}),
     production:s.dev === false, media:s.mediaEnabled === true, scope:s.professorScope === 'all-new',
     bank:s.bankVersion === BANK_VERSION && isDeepStrictEqual(s.airlines,AIRLINES) && isDeepStrictEqual(s.bankOptions,BANK_OPTIONS),
     policy:isDeepStrictEqual(s.policy,POLICY),
@@ -104,7 +108,7 @@ export async function checkRelease(sha, read, model) {
   };
   return {origin, started, finished:new Date().toISOString(), sha, deployedCodeProven:false,
     scope:'Public entry files and selected status flags only. No provider calls or private routes.',
-    visionBundleFromLock:lock.version, expectedModel, checks, apiStatus:statusContract(s,portal), fingerprints,
+    visionBundleFromLock:lock.version, expectedModel, checks, apiStatus:statusContract(s,portal,camera), fingerprints,
     exactPublicMatch:Object.values(fingerprints).every(x => x.exact)};
 }
 

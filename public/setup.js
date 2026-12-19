@@ -1,5 +1,7 @@
 import { $, esc, btn, practiceName, shell, sourceLabel, providerNotice } from './ui.js';
 
+import { prepareVideoPreview } from './video-capture.js';
+
 const styles = {
   mixed:'섞어서 · 기출 3개와 변형 2개', past:'기출 중심', variant:'변형 중심', application:'서류 기출 기반'
 };
@@ -95,7 +97,7 @@ export function showSetup(status, me, questions, repeat, stopCheck) {
           <label class="choice"><input type="checkbox" name="saveAudio">
             <span>음성 파일 별도 보관<small>선택하지 않아도 음성 답변은 인식 후 글로 저장해요.</small></span></label>
           ${status.mediaEnabled ? `<label class="choice"><input type="checkbox" name="recordVideo">
-            <span>카메라 영상 녹화·보관<small>영상에 음성도 포함됩니다. 저장한 영상은 직접 재생·삭제할 수 있어요.</small></span></label>` : ''}
+            <span>카메라 영상 녹화·보관<small>음성이 포함되며 직접 재생·삭제할 수 있어요.${status.videoAnalysis ? ' 답변을 확정하면 서버가 구도와 고개·어깨 기울기를 분석해요.' : ''}</small></span></label>` : ''}
         </div>
         ${status.professorScope === 'all-new' ? `<p class="small">모든 교수자와 관리자가 이 면접의 답변·평가와 보관한 음성·영상을 볼 수 있어요. 다른 학생에게는 공개되지 않아요.</p>` :
           `<p class="small">${me.link?.consent ? '현재 담당 교수자에게 공유됩니다.' : '현재 담당 교수자에게 공유되지 않습니다.'}
@@ -144,7 +146,10 @@ export function showSetup(status, me, questions, repeat, stopCheck) {
   };
   form.oninput = update;
   form.onchange = event => {
-    if (event.target === video) stopCheck();
+    if (event.target === video) {
+      stopCheck();
+      if (video.checked) void prepareVideoPreview();
+    }
     update();
   };
   form.onsubmit = e => { e.preventDefault(); $('[data-action="start"]').click(); };

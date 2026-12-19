@@ -19,6 +19,37 @@ export function cameraProfile({ mobile, effect, quality }) {
   return { width:1920, height:1080, fps:24, bps:2250000 };
 }
 
+// A cold Chromium capture pipeline could lose frames after the first ten
+// while the muxer started. Prime only the local preview, before the clock.
+// This uses no device, MediaRecorder, upload or saved frames.
+let previewReady;
+export function prepareVideoPreview() {
+  if (!previewReady) previewReady = new Promise(resolve => {
+    let source, preview, interval;
+    const finish = () => {
+      clearInterval(interval);
+      for (const track of source?.getTracks() || []) track.stop();
+      if (preview) preview.srcObject = null;
+      resolve();
+    };
+    try {
+      if (!globalThis.MediaRecorder || !globalThis.HTMLCanvasElement?.prototype.captureStream) return finish();
+      const canvas = makeCanvas(64,64);
+      const ctx = canvas.getContext('2d');
+      source = canvas.captureStream(10);
+      preview = document.createElement('video');
+      preview.muted = preview.playsInline = true;
+      preview.srcObject = source;
+      const paint = () => ctx.fillRect(0,0,64,64);
+      interval = setInterval(paint,120);
+      preview.play().catch(() => {});
+      paint();
+      setTimeout(finish,1300);
+    } catch { finish(); }
+  });
+  return previewReady;
+}
+
 export class VideoCapture {
   constructor(host) {
     this.h = host;

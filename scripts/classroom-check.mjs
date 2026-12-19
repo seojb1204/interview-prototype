@@ -6,23 +6,37 @@ import {compileGrounded} from '../grounded-evaluation.mjs';
 import {CODES} from '../rubric.mjs';
 import {execFileSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
+import {limitedHost,sample} from './classroom-host.mjs';
+import {makeClip} from './visual-fixture.mjs';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
 import {startQaApp} from './qa-app.mjs';
 import {createProvider} from '../provider.mjs';
 const seconds=Number(process.argv.find(x=>x.startsWith('--seconds='))?.slice(10)||3);
 assert.ok([3,90,600].includes(seconds));
 const ffmpeg=process.env.FFMPEG_PATH;
 assert.ok(ffmpeg);
-const media = (video) => execFileSync(ffmpeg, ['-loglevel','error','-nostdin',
-  ...(video ? ['-f','lavfi','-i','testsrc2=size=320x180:rate=12'] : []),
+const limited=process.argv.includes('--linux-limit'),vision=process.argv.includes('--vision');
+if(vision)assert.ok(limited && seconds>=90);
+assert.ok(!(limited && process.argv.includes('--browser')));
+const media = (video,source) => execFileSync(ffmpeg, ['-loglevel','error','-nostdin',
+  ...(source ? ['-stream_loop','-1','-i',source] : video ? ['-f','lavfi','-i','testsrc2=size=320x180:rate=12'] : []),
   '-f','lavfi','-i','sine=frequency=570:sample_rate=48000','-t',String(seconds),
-  ...(video ? ['-c:v','libvpx','-deadline','realtime','-b:v','80k','-threads','1'] : []),
-  '-c:a','libopus','-b:a','48k','-f','webm','pipe:1'],{windowsHide:true,maxBuffer:32*1024*1024});
-const video=media(true), audio=media(false);
+  ...(source ? ['-filter_threads','1','-vf','scale=960:540','-r','20'] : []),
+  ...(video ? ['-c:v','libvpx','-deadline','realtime','-b:v',source?'450k':'80k','-threads','1'] : []),
+  '-c:a','libopus','-b:a','48k','-f','webm','pipe:1'],{windowsHide:true,maxBuffer:64*1024*1024});
+function sampleVideo(){
+  if (!vision) return media(true);
+  const dir=mkdtempSync(join(tmpdir(),'mi-class-')),clip=join(dir,'source.webm');
+  try { makeClip(clip,'change');return media(true,clip); }
+  finally {rmSync(dir,{recursive:true,force:true});}
+}
+const video=sampleVideo(), audio=media(false);
 let asr=0;
-const sample="오랜 여행의 설렘을 기억할 수 있도록 첫 비행인 승객에게 짧은 손편지를 전달하겠습니다.";
 const provider={...createProvider({},true),async transcribe(){asr++;await delay(85);return sample;}};
 provider.status.voice='mock';
-const app=await startQaApp({seed:false,media:true,provider,ffmpeg});
+const app=limited ? await limitedHost(vision) : await startQaApp({seed:false,media:true,provider,ffmpeg});
 const host=app.origin;
 assert.equal(new URL(host).hostname,'127.0.0.1');
 const http=globalThis.fetch;
@@ -45,7 +59,7 @@ async function client(id){
 }
 async function student(n) {
   const id='dev-case-'+n;
-  app.store.addUser(id,'case'+n+'@example.test','합성'+n,'student');
+  app.store?.addUser(id,'case'+n+'@example.test','합성'+n,'student');
   const api=await client(id);
   const i=(await api('/api/interviews',{airline:'ZE',questionStyle:'application',mode:'basic',requestId:'request-'+n,saveAudio:true,practice:{video:true,prepareSeconds:0,answerSeconds:Math.max(90,seconds)}},[201])).data;
   const path='/api/interviews/'+i.id+'/',turnId=i.turns[0].id;
@@ -104,8 +118,31 @@ try {
   assert.equal(range.data.length,100);reviews++;
   await people[(index+1)%people.length].api(suffix,undefined,[403]);blocked++;
  }
- assert.equal(asr,15);Object.assign(summary,{asrMockCalls:asr,savedAndEvaluated:sessions,professorRead206:reviews,otherStudentDenied403:blocked});
- summary.peakNodeKiB=process.resourceUsage().maxRSS;
+ if (!limited) assert.equal(asr,15);
+ Object.assign(summary,{asrMockCalls:limited?undefined:asr,savedAndEvaluated:sessions,professorRead206:reviews,otherStudentDenied403:blocked});
+ if (!limited) summary.peakNodeKiB=process.resourceUsage().maxRSS;
+ if (vision) {
+   const pending=new Set(people);
+   const elapsed=[],latencies=[];
+   while(pending.size){
+     for (const p of pending){
+       const t=performance.now();
+       const result=(await p.api(p.path+'camera')).data[p.turnId];
+       latencies.push(performance.now()-t);
+       assert.ok(result && ['pending','ready'].includes(result.status),JSON.stringify(result));
+       if(result.status==='ready'){
+         assert.ok(result.metrics.length>=2);
+         pending.delete(p);
+         elapsed.push(Math.round(performance.now()-before));
+       }
+     }
+     assert.ok(performance.now()-before<1200000,'Analysis timeout');
+     if(pending.size)await delay(1000);
+   }
+   latencies.sort((a,b)=>a-b);
+   summary.analysis={ready:elapsed.length,firstMs:elapsed[0],lastMs:elapsed.at(-1),
+     pollP95Ms:Math.round(latencies[Math.floor(latencies.length*.95)]),maxPollMs:Math.round(latencies.at(-1))};
+ }
  if(process.argv.includes('--browser')) {
    const browser=await localChrome();
    try {

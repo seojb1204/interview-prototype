@@ -5,8 +5,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const media = process.argv.includes('--media');
+const vision = process.argv.includes('--vision');
 const args = process.argv.slice(2);
-if (args.some(x => x !== '--media')) throw Error('Only the optional --media flag is supported.');
+if (args.some(x => !['--media','--vision'].includes(x))) throw Error('Use only --media and/or --vision.');
 const root = fileURLToPath(new URL('../',import.meta.url));
 process.chdir(root);
 const env = { ...process.env,PLAYWRIGHT_MODULE:process.env.PLAYWRIGHT_MODULE || 'playwright' };
@@ -29,10 +30,12 @@ const stages = [
   ['recovery','scripts/recovery-browser-check.mjs'],['resume','scripts/resume-browser-check.mjs'],
   ['screens','scripts/screen-check.mjs']
 ];
+if (vision) stages.push(['visual-engine','scripts/visual-check.mjs'],['visual-browser','scripts/visual-browser-check.mjs','--native']);
+else stages.push(['visual-browser','scripts/visual-browser-check.mjs']);
 if (media) stages.push(['av-desktop','scripts/av-check.mjs'],['av-mobile','scripts/av-check.mjs','--mobile'],
   ['av-90','scripts/av-check.mjs','--seconds=90'],['av-600','scripts/av-check.mjs','--mobile','--seconds=600']);
 
-const summary = { node:process.version,media,stages:[] };
+const summary = { node:process.version,media,vision,stages:[] };
 for (const [name,...argv] of stages) {
   const start = Date.now();
   const res = spawnSync(process.execPath,argv,{
