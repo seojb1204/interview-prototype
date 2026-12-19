@@ -1,0 +1,830 @@
+{
+  "implementation": "0ee659e64da5b3e8111c9e0187b2365f73275104",
+  "dateKST": "2026-12-20",
+  "scope": "Local synthetic fixtures, API doubles for ASR and text grades. FFmpeg, MediaPipe, Chrome and SQLite actually ran. No student recordings or billable test calls.",
+  "expectedRuntimeSHA256": {
+    "THIRD_PARTY.md": "234a1e5c745e260b128bd7e235dbeef744b86a103d3ac21b120763bf038fc448",
+    "application-questions.mjs": "d3147a37e812b747374ae009871cf9c7a52fd07308d2355ff3b6959f8fb8727a",
+    "audio-processing.mjs": "8caf5d8785cc3cfac79d4372e62df99df0f5828c174533f4ede3fe7d9bf660d3",
+    "domain.mjs": "33532b0d1821c2a0faee392c9a1c7969b9e435bfa11ec1db213592dd7a1f62c3",
+    "dongseol.mjs": "3ea1dd4c84e335e852aa416b0f7905d503c5995a3d3e52f692fb8fe463a6cd47",
+    "evaluation.mjs": "7382d63b801b93a0c5308c4a59c95a146c749605557657f520b90386e2cca6e1",
+    "google-auth.mjs": "8b782396ec3e76d9d251af914b232bce753eb4ff3b27afebeef79780caa51e73",
+    "grounded-evaluation.mjs": "a57fc96470ed17995c1e7f32dc1456729d6e272cbc9d03ceee0d5aa74112e5b4",
+    "media-queue.mjs": "6724727c547595c6d46a3532053803d2eaac71e90202d15fb997e0ee78b41ca6",
+    "model-policy.mjs": "6b2b6ac025225db8ac67f1a853055157d628b579273d47fdec39f22736e946e1",
+    "object-store.mjs": "d1120fd024c0621b49868db6bbb2614956e414ab6909845e7dc462623861dfc7",
+    "package-lock.json": "4bd7bd12e75f30cfbd21e756a7d922e3179eb6ec40f74150a50790e13b591b39",
+    "package.json": "b7cabea674d0ce7151ad15e6a52bf50fc4cb1c9162b722edd600919e96feb86f",
+    "policy.mjs": "67381c0caf9f36ae788c2c0d2c3052cde035a7b04e3bf20c31bcaf486cd41e2e",
+    "practice.mjs": "af124f2f9fa0b7685ba5b027a2a0db70d9f2c34c532031db0aea0747b2590902",
+    "provider.mjs": "d87bfc69f98e7f922d226c42c395d3c58abc70a062b185999afe0cef8d3d8d86",
+    "public/admin.js": "b164a20b31639ecc828c441dadc0d711f785f301b75eddf2fc9216b30acc59fb",
+    "public/app.js": "45baa1074a5ad66383ffbedaf558760101cc624d3fdae185a7f1c72b37eba7d3",
+    "public/camera-review.js": "ba09f689588ba096333d62d40394a67ef411389996e58f2c3fe843635b5e2153",
+    "public/chunk-queue.js": "7d1f10eca8bf30e326255f945bd7a7939d222e0f813c388245a0ce0d5432e248",
+    "public/index.html": "4689552974872215e9ff62b303be0c0bae752443cd7822f5963c4dc369bb9185",
+    "public/input-meter.js": "57aa90b7be7a420590a162976aee2d7626f6d837bbf24a4f51efc16c9f4ff506",
+    "public/models/LICENSE-Apache-2.0.txt": "8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8",
+    "public/models/selfie_segmenter.tflite": "191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b",
+    "public/navigation.js": "7b57b89723c0cf6803b22869a569a21483754f4354180bc257a185f5e7577d3e",
+    "public/practice-ui.js": "dbc18cac12a38ce2abe8b29c5c13b2dd14b18f7e709b3945ef84efe6d2ac368d",
+    "public/records.js": "40a5d697845ea9ed836332ca9ddde004f25f963ba3f1645f6e43ce9ee156696f",
+    "public/review.js": "229b6240e106e983e84f9a3e2a14310517eeb3b70204137e1a7cbd69b794a9d1",
+    "public/setup.js": "fc31d2a78aa14cef59e075076b64fa85a609a7648330ee06eacb792b2261b951",
+    "public/speech-analysis.js": "a33a13803ee3ba38a411d7e9180bc4842499a1328d0d79c3a94688bfb8af9588",
+    "public/style.css": "886b7ce6dfac5f318e5a85880577594872a4a08a8b93c34723c73dc28914befa",
+    "public/ui.js": "3f32eb1ec54c654adb7146741d920c546d8a5ff8a0467b6c61ef56978ce9fa90",
+    "public/video-capture.js": "e9ac657bf5ca5523b6657998086ebc188c312aecf063485c166babdb16b70c03",
+    "question-bank.mjs": "99b6eea48230b0c803b67facea046d9af02453f5b0136aab0194b204e6b73be4",
+    "question-guides.mjs": "2a696f67c9b68ca7a4c2009612593f3f5066926b1af0d63ce36704eb81964d82",
+    "rubric.mjs": "003c78d51e70534acf1a9b2c7acf756af18ad24dc824b04bc28eab7eb51ecafe",
+    "score-review.mjs": "f67886bea34ca651627d00722ffa1457b642ca40dbede27ce3c1b7fa5b695c15",
+    "scripts/backup.mjs": "283da57677fe5d2c64bf17151c58a682edd4d4d4c318f77b4db77f993fe8d93f",
+    "server.mjs": "f7720d4542ec4764b68a67ad9cd4301beab0e8f9ea02e484a158fb7eb96ec72b",
+    "video-processing.mjs": "a81d36cea50962c7bc6caf387daeede49f5d09be3e28160531cec448f3dc4812",
+    "video.mjs": "4503c440d87baac305cf66a8090e884895039396b12adbba30057573eed1624f",
+    "vision-worker.py": "1fe10cf1c99232c66f56ae85d9a90d8ff88cdca3753d34777e3b14dec25034b2",
+    "visual-engine.mjs": "8425678252ed3f08e54cdc3716cbfd061cfd5c24c5def419e9b1ca90625906f0",
+    "visual-feedback.mjs": "f62f491d172764398e36dc041f6dd08ce792d417c5aa0b63d1a81ad068531ef9",
+    "visual-jobs.mjs": "7efe7c88bb9d78751a770c6459b5175b5560a47ea4a9f6ba8021f7ffef78ee1f",
+    "voice.mjs": "da3f0d88168ec4d213640c439a8860ad4d22b9ae7552366230d96d0ee8c7f41b",
+    "vision-runtime/libmediapipe.so": "97c19aa3e4c9da5d4e6a28d90d0a9a388cfcbc293c4ab599cb353b5d5d3a04d9",
+    "vision-runtime/LICENSE": "8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8",
+    "vision-runtime/face_landmarker.task": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+    "vision-runtime/pose_landmarker_lite.task": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+    "vision-runtime/ENABLED": "612e8f35bc46cd4913ea69ee3a428c09f2226ac3c4ee61af28dea2fcbf5521ac",
+    "node_modules/@mediapipe/tasks-vision/package.json": "310a51cd93d19f9445df3b2775a1eab9038f8760a9fcb8e59aae5fb5c1d74703",
+    "node_modules/@mediapipe/tasks-vision/vision_bundle.js": "e599788a4d752a7f2e8bd99c9075415e496a41a2af35af7a6e5542e07c2ba662",
+    "node_modules/@mediapipe/tasks-vision/vision_bundle.mjs": "3fafd86d571630b39ca04db9b4c86e78b08cee5aade8896f67e6adc806c058f6",
+    "node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.js": "63ccda62678e13d5070d638e067406717c299a6e72936979d7c6efc4ae9c272d",
+    "node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm": "c17c385bfc0000852dacf350f92c19a0e4bc353c2e17d96a866259bc9f68fe8e",
+    "node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.js": "60f92fa181c2f69b390936f1ecc8951279ecfb77758fe523be4963b600b11bb7",
+    "node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.wasm": "d3c2e60a107080fe70d88992e7e688f26c4c549d7114ade2a72911957040a747"
+  },
+  "offline": {
+    "node": "v24.22.1",
+    "media": true,
+    "vision": true,
+    "stages": [
+      {
+        "name": "syntax",
+        "passed": true,
+        "ms": 3866
+      },
+      {
+        "name": "unit",
+        "passed": true,
+        "ms": 1501,
+        "tests": 157
+      },
+      {
+        "name": "evaluation",
+        "passed": true,
+        "ms": 76
+      },
+      {
+        "name": "speech",
+        "passed": true,
+        "ms": 255
+      },
+      {
+        "name": "containers",
+        "passed": true,
+        "ms": 691
+      },
+      {
+        "name": "classroom",
+        "passed": true,
+        "ms": 11680
+      },
+      {
+        "name": "login",
+        "passed": true,
+        "ms": 1776
+      },
+      {
+        "name": "portal",
+        "passed": true,
+        "ms": 7789
+      },
+      {
+        "name": "bank",
+        "passed": true,
+        "ms": 1737
+      },
+      {
+        "name": "application",
+        "passed": true,
+        "ms": 2148
+      },
+      {
+        "name": "practice",
+        "passed": true,
+        "ms": 20992
+      },
+      {
+        "name": "roles",
+        "passed": true,
+        "ms": 7713
+      },
+      {
+        "name": "recovery",
+        "passed": true,
+        "ms": 45385
+      },
+      {
+        "name": "resume",
+        "passed": true,
+        "ms": 28397
+      },
+      {
+        "name": "screens",
+        "passed": true,
+        "ms": 2535
+      },
+      {
+        "name": "visual-engine",
+        "passed": true,
+        "ms": 4765
+      },
+      {
+        "name": "visual-browser",
+        "passed": true,
+        "ms": 18820
+      },
+      {
+        "name": "av-desktop",
+        "passed": true,
+        "ms": 51123
+      },
+      {
+        "name": "av-mobile",
+        "passed": true,
+        "ms": 50556
+      },
+      {
+        "name": "av-90",
+        "passed": true,
+        "ms": 96538
+      },
+      {
+        "name": "av-600",
+        "passed": true,
+        "ms": 607650
+      }
+    ]
+  },
+  "evaluation": {
+    "cases": 35,
+    "runs": 5,
+    "pairChecks": 90,
+    "quotes": 1635,
+    "correspondence": {
+      "expected": 1615,
+      "observed": 1615,
+      "sameCheck": 1615,
+      "sameSourceAndSpan": 1615,
+      "review": []
+    }
+  },
+  "speech": {
+    "conditions": 16,
+    "passed": 16
+  },
+  "classroom": {
+    "students": 15,
+    "seconds": 3,
+    "synthetic": true,
+    "audioBytes": 23755,
+    "videoBytes": 54502,
+    "started": 15,
+    "submittedBytes": 1173855,
+    "finishMs": 1473,
+    "manualRetries": 0,
+    "asrMockCalls": 15,
+    "savedAndEvaluated": 15,
+    "professorRead206": 15,
+    "otherStudentDenied403": 15,
+    "peakNodeKiB": 91680,
+    "ui": {
+      "noLostTime": true,
+      "audioOnly": true,
+      "gradeHeld": true,
+      "reviewFilter": true
+    }
+  },
+  "nativeAnalysis": {
+    "aligned": {
+      "ms": 318,
+      "valid": 12,
+      "score": 100,
+      "metrics": {
+        "framing": 100,
+        "head": 100,
+        "shoulders": 100
+      },
+      "spans": [
+        null,
+        null,
+        null
+      ]
+    },
+    "shifted": {
+      "ms": 307,
+      "valid": 12,
+      "score": 67,
+      "metrics": {
+        "framing": 0,
+        "head": 100,
+        "shoulders": 100
+      },
+      "spans": [
+        0,
+        null,
+        null
+      ]
+    },
+    "tilted": {
+      "ms": 321,
+      "valid": 12,
+      "score": 33,
+      "metrics": {
+        "framing": 100,
+        "head": 0,
+        "shoulders": 0
+      },
+      "spans": [
+        null,
+        0,
+        0
+      ]
+    },
+    "change": {
+      "ms": 319,
+      "valid": 12,
+      "score": 67,
+      "metrics": {
+        "framing": 67,
+        "head": 67,
+        "shoulders": 67
+      },
+      "spans": [
+        3,
+        8,
+        8
+      ]
+    },
+    "close": {
+      "ms": 309,
+      "valid": 12,
+      "score": 100,
+      "metrics": {
+        "framing": 100,
+        "head": 100
+      },
+      "spans": [
+        null,
+        null
+      ]
+    },
+    "multiple": {
+      "ms": 210,
+      "valid": 0,
+      "reason": "multiple",
+      "metrics": {}
+    },
+    "empty": {
+      "ms": 142,
+      "valid": 0,
+      "reason": "visibility",
+      "metrics": {}
+    }
+  },
+  "cameraBrowser": {
+    "native": true,
+    "reads": 1,
+    "score": 67,
+    "samples": 12,
+    "valid": 12,
+    "at": 3,
+    "onlyAfterCompletion": true,
+    "roleChecks": true,
+    "savedDraft": true,
+    "removedWithVideo": true
+  },
+  "startupBefore": {
+    "90": {
+      "gapMs": 543,
+      "missing": [
+        0.67
+      ]
+    },
+    "600": {
+      "gapMs": 551,
+      "missing": [
+        0.69
+      ]
+    }
+  },
+  "signals": {
+    "desktop-starts": [
+      {
+        "mode": "original",
+        "seconds": 7,
+        "frames": 170,
+        "preview": [
+          1920,
+          1080
+        ],
+        "audioSeconds": 7.065,
+        "frameGapMaxMs": 59,
+        "firstFrameMs": 214,
+        "seekMs": 30,
+        "decoded": 50,
+        "playbackDropped": 7,
+        "playbackStalls": 0,
+        "compared": 7,
+        "missing": 0,
+        "p95Ms": 25,
+        "maxMs": 25,
+        "matchedPackets": true
+      },
+      {
+        "mode": "original",
+        "seconds": 7,
+        "frames": 170,
+        "preview": [
+          1920,
+          1080
+        ],
+        "audioSeconds": 7.061,
+        "frameGapMaxMs": 51,
+        "firstFrameMs": 19,
+        "seekMs": 34,
+        "decoded": 46,
+        "playbackDropped": 0,
+        "playbackStalls": 0,
+        "compared": 7,
+        "missing": 0,
+        "p95Ms": 22,
+        "maxMs": 22,
+        "matchedPackets": true
+      },
+      {
+        "mode": "original",
+        "seconds": 7,
+        "frames": 170,
+        "preview": [
+          1920,
+          1080
+        ],
+        "audioSeconds": 7.05,
+        "frameGapMaxMs": 52,
+        "firstFrameMs": 19,
+        "seekMs": 35,
+        "decoded": 46,
+        "playbackDropped": 0,
+        "playbackStalls": 0,
+        "compared": 7,
+        "missing": 0,
+        "p95Ms": 21,
+        "maxMs": 21,
+        "matchedPackets": true
+      },
+      {
+        "mode": "original",
+        "seconds": 7,
+        "frames": 170,
+        "preview": [
+          1920,
+          1080
+        ],
+        "audioSeconds": 7.049,
+        "frameGapMaxMs": 55,
+        "firstFrameMs": 19,
+        "seekMs": 33,
+        "decoded": 46,
+        "playbackDropped": 0,
+        "playbackStalls": 0,
+        "compared": 7,
+        "missing": 0,
+        "p95Ms": 23,
+        "maxMs": 23,
+        "matchedPackets": true
+      },
+      {
+        "mode": "original",
+        "seconds": 7,
+        "frames": 170,
+        "preview": [
+          1920,
+          1080
+        ],
+        "audioSeconds": 7.048,
+        "frameGapMaxMs": 51,
+        "firstFrameMs": 24,
+        "seekMs": 38,
+        "decoded": 46,
+        "playbackDropped": 0,
+        "playbackStalls": 0,
+        "compared": 7,
+        "missing": 0,
+        "p95Ms": 23,
+        "maxMs": 23,
+        "matchedPackets": true
+      }
+    ],
+    "mobile-starts": [
+      {
+        "mode": "original",
+        "seconds": 7,
+        "frames": 142,
+        "preview": [
+          960,
+          540
+        ],
+        "audioSeconds": 7.087,
+        "frameGapMaxMs": 129,
+        "firstFrameMs": 215,
+        "seekMs": 38,
+        "decoded": 43,
+        "playbackDropped": 2,
+        "playbackStalls": 0,
+        "compared": 7,
+        "missing": 0,
+        "p95Ms": 44,
+        "maxMs": 44,
+        "matchedPackets": true
+      },
+      {
+        "mode": "original",
+        "seconds": 7,
+        "frames": 142,
+        "preview": [
+          960,
+          540
+        ],
+        "audioSeconds": 7.061,
+        "frameGapMaxMs": 63,
+        "firstFrameMs": 15,
+        "seekMs": 39,
+        "decoded": 39,
+        "playbackDropped": 0,
+        "playbackStalls": 0,
+        "compared": 7,
+        "missing": 0,
+        "p95Ms": 41,
+        "maxMs": 41,
+        "matchedPackets": true
+      },
+      {
+        "mode": "original",
+        "seconds": 7,
+        "frames": 142,
+        "preview": [
+          960,
+          540
+        ],
+        "audioSeconds": 7.043,
+        "frameGapMaxMs": 63,
+        "firstFrameMs": 16,
+        "seekMs": 38,
+        "decoded": 39,
+        "playbackDropped": 0,
+        "playbackStalls": 0,
+        "compared": 7,
+        "missing": 0,
+        "p95Ms": 47,
+        "maxMs": 47,
+        "matchedPackets": true
+      },
+      {
+        "mode": "original",
+        "seconds": 7,
+        "frames": 142,
+        "preview": [
+          960,
+          540
+        ],
+        "audioSeconds": 7.054,
+        "frameGapMaxMs": 62,
+        "firstFrameMs": 20,
+        "seekMs": 41,
+        "decoded": 39,
+        "playbackDropped": 0,
+        "playbackStalls": 0,
+        "compared": 7,
+        "missing": 0,
+        "p95Ms": 47,
+        "maxMs": 47,
+        "matchedPackets": true
+      },
+      {
+        "mode": "original",
+        "seconds": 7,
+        "frames": 142,
+        "preview": [
+          960,
+          540
+        ],
+        "audioSeconds": 7.058,
+        "frameGapMaxMs": 63,
+        "firstFrameMs": 16,
+        "seekMs": 39,
+        "decoded": 39,
+        "playbackDropped": 0,
+        "playbackStalls": 0,
+        "compared": 7,
+        "missing": 0,
+        "p95Ms": 44,
+        "maxMs": 44,
+        "matchedPackets": true
+      }
+    ],
+    "desktop-all": [
+      {
+        "mode": "original",
+        "seconds": 12,
+        "frames": 290,
+        "preview": [
+          1920,
+          1080
+        ],
+        "audioSeconds": 12.101,
+        "frameGapMaxMs": 114,
+        "firstFrameMs": 124,
+        "seekMs": 13,
+        "decoded": 48,
+        "playbackDropped": 4,
+        "playbackStalls": 0,
+        "compared": 12,
+        "missing": 0,
+        "p95Ms": 20,
+        "maxMs": 20
+      },
+      {
+        "mode": "blur",
+        "seconds": 6,
+        "frames": 124,
+        "preview": [
+          1280,
+          720
+        ],
+        "audioSeconds": 6.152,
+        "frameGapMaxMs": 63,
+        "firstFrameMs": 19,
+        "seekMs": 63,
+        "decoded": 40,
+        "playbackDropped": 0,
+        "playbackStalls": 0,
+        "compared": 6,
+        "missing": 0,
+        "p95Ms": 26,
+        "maxMs": 26
+      },
+      {
+        "mode": "office",
+        "seconds": 6,
+        "frames": 124,
+        "preview": [
+          1280,
+          720
+        ],
+        "audioSeconds": 6.093,
+        "frameGapMaxMs": 61,
+        "firstFrameMs": 13,
+        "seekMs": 45,
+        "decoded": 40,
+        "playbackDropped": 0,
+        "playbackStalls": 0
+      },
+      {
+        "mode": "warm",
+        "seconds": 6,
+        "frames": 123,
+        "preview": [
+          1280,
+          720
+        ],
+        "audioSeconds": 6.101,
+        "frameGapMaxMs": 63,
+        "firstFrameMs": 15,
+        "seekMs": 43,
+        "decoded": 40,
+        "playbackDropped": 0,
+        "playbackStalls": 0
+      },
+      {
+        "mode": "blue",
+        "seconds": 6,
+        "frames": 124,
+        "preview": [
+          1280,
+          720
+        ],
+        "audioSeconds": 6.158,
+        "frameGapMaxMs": 62,
+        "firstFrameMs": 14,
+        "seekMs": 44,
+        "decoded": 39,
+        "playbackDropped": 0,
+        "playbackStalls": 0
+      }
+    ],
+    "mobile-all": [
+      {
+        "mode": "original",
+        "seconds": 12,
+        "frames": 242,
+        "preview": [
+          960,
+          540
+        ],
+        "audioSeconds": 12.048,
+        "frameGapMaxMs": 68,
+        "firstFrameMs": 111,
+        "seekMs": 27,
+        "decoded": 40,
+        "playbackDropped": 1,
+        "playbackStalls": 0,
+        "compared": 12,
+        "missing": 0,
+        "p95Ms": 43,
+        "maxMs": 43
+      },
+      {
+        "mode": "blur",
+        "seconds": 6,
+        "frames": 93,
+        "preview": [
+          640,
+          360
+        ],
+        "audioSeconds": 6.155,
+        "frameGapMaxMs": 73,
+        "firstFrameMs": 13,
+        "seekMs": 22,
+        "decoded": 31,
+        "playbackDropped": 0,
+        "playbackStalls": 0,
+        "compared": 6,
+        "missing": 0,
+        "p95Ms": 16,
+        "maxMs": 16
+      },
+      {
+        "mode": "office",
+        "seconds": 6,
+        "frames": 93,
+        "preview": [
+          640,
+          360
+        ],
+        "audioSeconds": 6.094,
+        "frameGapMaxMs": 72,
+        "firstFrameMs": 12,
+        "seekMs": 13,
+        "decoded": 31,
+        "playbackDropped": 0,
+        "playbackStalls": 0
+      },
+      {
+        "mode": "warm",
+        "seconds": 6,
+        "frames": 93,
+        "preview": [
+          640,
+          360
+        ],
+        "audioSeconds": 6.095,
+        "frameGapMaxMs": 73,
+        "firstFrameMs": 18,
+        "seekMs": 14,
+        "decoded": 31,
+        "playbackDropped": 0,
+        "playbackStalls": 0
+      },
+      {
+        "mode": "blue",
+        "seconds": 6,
+        "frames": 93,
+        "preview": [
+          640,
+          360
+        ],
+        "audioSeconds": 6.153,
+        "frameGapMaxMs": 74,
+        "firstFrameMs": 15,
+        "seekMs": 19,
+        "decoded": 30,
+        "playbackDropped": 0,
+        "playbackStalls": 0
+      }
+    ],
+    "desktop-90": [
+      {
+        "mode": "original",
+        "seconds": 90,
+        "frames": 2162,
+        "preview": [
+          1920,
+          1080
+        ],
+        "audioSeconds": 90.104,
+        "frameGapMaxMs": 112,
+        "firstFrameMs": 131,
+        "seekMs": 37,
+        "decoded": 48,
+        "playbackDropped": 4,
+        "playbackStalls": 0,
+        "compared": 90,
+        "missing": 0,
+        "p95Ms": 27,
+        "maxMs": 27
+      }
+    ],
+    "mobile-600": [
+      {
+        "mode": "original",
+        "seconds": 600,
+        "frames": 11988,
+        "preview": [
+          960,
+          540
+        ],
+        "audioSeconds": 599.443,
+        "frameGapMaxMs": 106,
+        "firstFrameMs": 109,
+        "seekMs": 27,
+        "decoded": 40,
+        "playbackDropped": 0,
+        "playbackStalls": 0,
+        "compared": 599,
+        "missing": 0,
+        "p95Ms": 47,
+        "maxMs": 49
+      }
+    ]
+  },
+  "linux": {
+    "scope": "Ubuntu 24.04, CPU 175%, memory high 192 MiB max 256 MiB, no swap, 64 tasks. File-backed ephemeral SQLite and local objects. First run with MALLOC_ARENA_MAX=2, others default. Times start at upload simulation, not recording start.",
+    "runs": [
+      {
+        "students": 15,
+        "rounds": 1,
+        "seconds": 90,
+        "submittedBytes": 100684980,
+        "submissionMs": [
+          13906
+        ],
+        "ready": 15,
+        "lastAnalysisMs": 59372,
+        "analysisReads": 15,
+        "peakKiB": 198448,
+        "peakTasks": 44,
+        "manualRetries": 0,
+        "oom": 0,
+        "pollP95Ms": 2,
+        "maxPollMs": 2
+      },
+      {
+        "students": 15,
+        "rounds": 2,
+        "seconds": 90,
+        "submittedBytes": 201369960,
+        "submissionMs": [
+          13511,
+          13913
+        ],
+        "ready": 30,
+        "lastAnalysisMs": 109712,
+        "analysisReads": 30,
+        "peakKiB": 198252,
+        "peakTasks": 44,
+        "manualRetries": 0,
+        "oom": 0,
+        "pollP95Ms": 1,
+        "maxPollMs": 5
+      },
+      {
+        "students": 15,
+        "rounds": 1,
+        "seconds": 600,
+        "submittedBytes": 662771805,
+        "submissionMs": [
+          94631
+        ],
+        "ready": 15,
+        "lastAnalysisMs": 244559,
+        "analysisReads": 15,
+        "peakKiB": 199488,
+        "peakTasks": 44,
+        "manualRetries": 0,
+        "oom": 0,
+        "pollP95Ms": 1,
+        "maxPollMs": 1831
+      }
+    ]
+  }
+}

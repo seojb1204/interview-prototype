@@ -13,7 +13,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 export const sample='오랜 여행의 설렘을 기억할 수 있도록 첫 비행인 승객에게 짧은 손편지를 전달하겠습니다.';
 const direct=fileURLToPath(import.meta.url);
 
-export async function limitedHost(analysis) {
+export async function limitedHost(analysis,rounds=1) {
   assert.equal(process.platform,'linux');
   const proc=spawn('systemd-run',['--user','--quiet','--scope','-p','MemoryMax=256M','-p','MemoryHigh=192M',
     '-p','MemorySwapMax=0','-p','TasksMax=64','-p','CPUQuota=175%','--',process.execPath,
@@ -31,8 +31,8 @@ export async function limitedHost(analysis) {
     console.log('Linux service',JSON.stringify(stats));
     assert.equal(stats.oom,0);
     assert.equal(stats.pidsDenied,0);
-    assert.equal(stats.asr,15);
-    if (analysis) assert.equal(stats.attempts,15);
+    assert.equal(stats.asr,15*rounds);
+    if (analysis) assert.equal(stats.attempts,15*rounds);
   }};
 }
 

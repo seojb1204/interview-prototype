@@ -18,6 +18,8 @@ assert.ok([3,90,600].includes(seconds));
 const ffmpeg=process.env.FFMPEG_PATH;
 assert.ok(ffmpeg);
 const limited=process.argv.includes('--linux-limit'),vision=process.argv.includes('--vision');
+const rounds=process.argv.includes('--two-rounds')?2:1;
+if (rounds===2) assert.ok(vision && limited);
 if(vision)assert.ok(limited && seconds>=90);
 assert.ok(!(limited && process.argv.includes('--browser')));
 const media = (video,source) => execFileSync(ffmpeg, ['-loglevel','error','-nostdin',
@@ -36,7 +38,7 @@ const video=sampleVideo(), audio=media(false);
 let asr=0;
 const provider={...createProvider({},true),async transcribe(){asr++;await delay(85);return sample;}};
 provider.status.voice='mock';
-const app=limited ? await limitedHost(vision) : await startQaApp({seed:false,media:true,provider,ffmpeg});
+const app=limited ? await limitedHost(vision,rounds) : await startQaApp({seed:false,media:true,provider,ffmpeg});
 const host=app.origin;
 assert.equal(new URL(host).hostname,'127.0.0.1');
 const http=globalThis.fetch;
@@ -57,17 +59,16 @@ async function client(id){
  token=(await api('/api/me')).data.csrf;
  return api;
 }
-async function student(n) {
+async function student(n,round=1) {
   const id='dev-case-'+n;
   app.store?.addUser(id,'case'+n+'@example.test','합성'+n,'student');
   const api=await client(id);
-  const i=(await api('/api/interviews',{airline:'ZE',questionStyle:'application',mode:'basic',requestId:'request-'+n,saveAudio:true,practice:{video:true,prepareSeconds:0,answerSeconds:Math.max(90,seconds)}},[201])).data;
+  const i=(await api('/api/interviews',{airline:'ZE',questionStyle:'application',mode:'basic',requestId:'request-'+n+'-'+round,saveAudio:true,practice:{video:true,prepareSeconds:0,answerSeconds:Math.max(90,seconds)}},[201])).data;
   const path='/api/interviews/'+i.id+'/',turnId=i.turns[0].id;
   const time=(await api(path+'prepare',{turnId})).data.interview.turns[0].clock.deadline;
   return {api,path,turnId,time};
 }
-try {
- const people=await Promise.all(Array.from({length:15},(_,n)=>student(n)));
+async function submit(people) {
  const begin=async p=>{
   const {turnId,api,path}=p;
   const voice=(await api(path+'voice-begin',{turnId})).data;
@@ -79,7 +80,7 @@ try {
  };
  const before=performance.now();
  await Promise.all(people.map(begin));
- summary.started=people.length;
+ summary.started=(summary.started||0)+people.length;
  async function chunks(p,prefix,bytes,type) {
   let seq=0;
   for (let pos=0;pos<bytes.length;pos+=256*1024){
@@ -94,7 +95,7 @@ try {
    chunks(p,'voice-chunk?turn='+p.turnId+'&attempt='+p.attemptId,audio,'audio')
   ]);
  }));
- summary.submittedBytes=people.length*(video.length+audio.length);
+ summary.submittedBytes=(summary.submittedBytes||0)+people.length*(video.length+audio.length);
  const finish=async(p,action,params)=>{
    let r=await p.api(p.path+action,{...params,waitForMedia:true},[200,202]);
    while (r.status===202){
@@ -105,6 +106,7 @@ try {
  await Promise.all(people.map(p=>finish(p,'video-finish',{uploadId:p.uploadId,parts:p.videoParts,duration:seconds})));
  await Promise.all(people.map(p=>finish(p,'voice-finish',{turnId:p.turnId,attemptId:p.attemptId,parts:p.audioParts})));
  summary.finishMs=Math.round(performance.now()-before);
+ if (rounds>1) (summary.roundMs ??= []).push(summary.finishMs);
  summary.manualRetries=0;
  const prof=await client('dev-professor');
  let sessions=0,reviews=0,blocked=0;
@@ -119,7 +121,24 @@ try {
   await people[(index+1)%people.length].api(suffix,undefined,[403]);blocked++;
  }
  if (!limited) assert.equal(asr,15);
- Object.assign(summary,{asrMockCalls:limited?undefined:asr,savedAndEvaluated:sessions,professorRead206:reviews,otherStudentDenied403:blocked});
+ Object.assign(summary,{asrMockCalls:limited?undefined:asr,savedAndEvaluated:(summary.savedAndEvaluated||0)+sessions,
+   professorRead206:(summary.professorRead206||0)+reviews,otherStudentDenied403:(summary.otherStudentDenied403||0)+blocked});
+ return before;
+}
+try {
+ const people=[];
+ let before;
+ for(let round=1;round<=rounds;round++) {
+   const group=await Promise.all(Array.from({length:15},(_,n)=>student(n,round)));
+   const start=await submit(group);
+   before??=start;
+   people.push(...group);
+   if (round<rounds) {
+     const first=(await group[0].api(group[0].path+'camera')).data;
+     assert.equal(first[group[0].turnId]?.status,'pending');
+     summary.overlap=true;
+   }
+ }
  if (!limited) summary.peakNodeKiB=process.resourceUsage().maxRSS;
  if (vision) {
    const pending=new Set(people);
